@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { getAdminOverview, listAdminPayments, reviewAdminPayment, getAdminBusiness, getAdminDatabase, getAdminMax, setUserUltra } from "@/lib/admin.functions";
+import { toast } from "sonner";
+import { getAdminOverview, listAdminPayments, reviewAdminPayment, getAdminBusiness, getAdminDatabase, getAdminMax, setUserUltra, refreshVaultKeys } from "@/lib/admin.functions";
 import { BugDetectorPanel } from "@/components/admin/BugDetectorPanel";
 import { HealthPanel } from "@/components/admin/HealthPanel";
 import { ControlsPanel } from "@/components/admin/ControlsPanel";
@@ -78,6 +79,23 @@ export function AdminPage() {
   const [d, setD] = useState<Overview | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const refreshKeys = useServerFn(refreshVaultKeys);
+  const [keysBusy, setKeysBusy] = useState(false);
+  const reloadKeys = async () => {
+    setKeysBusy(true);
+    setErr(null);
+    try {
+      const r = await refreshKeys();
+      const failed = r.models.filter((m) => !m.ok);
+      if (!r.configured) setErr("AURA Vault is not set up for this app.");
+      else if (failed.length) setErr(`Vault did not refresh ${failed.map((m) => `${m.model} (${m.status || "no answer"})`).join(", ")}. The last valid keys are still in use.`);
+      else { toast.success(`Keys refreshed: ${r.models.map((m) => `${m.model} ${m.keys}`).join(", ")}`); await load(); }
+    } catch (e) {
+      setErr(e instanceof Error && e.message.includes("Forbidden") ? "Admin access only." : "Couldn't refresh keys.");
+    } finally {
+      setKeysBusy(false);
+    }
+  };
 
   const load = async (probe = false) => {
     setBusy(true);
@@ -111,7 +129,8 @@ export function AdminPage() {
             <h1 className="font-serif text-lg leading-tight">AURA Command Center</h1>
             <p className="text-[11px] text-muted-foreground">{d ? `Live · ${new Date(d.checkedAt).toLocaleTimeString()}` : busy ? "Connecting…" : "Admin"}</p>
           </div>
-          <button onClick={() => load(true)} disabled={busy} className="ml-auto rounded-lg border border-primary/50 px-3 py-1.5 text-xs text-primary disabled:opacity-50">{busy ? "Checking…" : "Health check"}</button>
+          <button onClick={reloadKeys} disabled={keysBusy} className="ml-auto rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground disabled:opacity-50">{keysBusy ? "Refreshing…" : "Refresh keys"}</button>
+          <button onClick={() => load(true)} disabled={busy} className="rounded-lg border border-primary/50 px-3 py-1.5 text-xs text-primary disabled:opacity-50">{busy ? "Checking…" : "Health check"}</button>
           <button onClick={() => supabase.auth.signOut()} className="text-xs text-muted-foreground underline">Sign out</button>
         </div>
         <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-2">

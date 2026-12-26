@@ -57,7 +57,7 @@ use the editor.
 - Links people share (MAX share, conversation links, alerts) are built with src/lib/siteUrl.ts on the main domain — preview/hosting addresses must never leak into shared links.
 - "Send an email to …" in chat goes through /api/chat-mail with the user's own Gmail connection and may only send to addresses typed in that message — the model must never pick recipients.
 - AURA Studio (site builder, published sites) and the phone GUI operator were removed; the Studio tables are left in the database untouched so no user data is lost.
-- AURA Vault bridge (src/lib/vault.server.ts) loads keys from AURA_VAULT_URL into process.env via request middleware in src/start.ts; project secrets win, vault only fills missing names — a vault outage must never break working keys.
+- AURA Vault bridge (src/lib/vault.server.ts) loads keys from AURA_VAULT_URL into process.env via request middleware in src/start.ts; project secrets win, vault only fills missing names — a vault outage must never break working keys. Per-model cache; early reloads only via the refresh helpers there; callers wait on a busy flag, never another request's promise (Workers reject it).
 - Telegram payment callbacks acknowledge alongside lookup, then show Processing alongside payment update and subscription read; show Approved only after subscription save and await all work within the request to avoid false success or lost Worker work.
 - Workspace actions use owner RLS to keep user data private.
 - Aura* file names only; /api/jarvis-chat path kept (live app/APK call it).

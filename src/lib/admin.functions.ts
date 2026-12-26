@@ -285,6 +285,14 @@ export const runBugScanNow = createServerFn({ method: "POST" })
     return runBugScan();
   });
 
+/** Reloads the AURA Vault keys now (after a key was changed in the vault). Returns counts only, never key names or values. */
+export const refreshVaultKeys = createServerFn({ method: "POST" })
+  .middleware([requireAuraAdmin])
+  .handler(async () => {
+    const { refreshVaultKeysNow } = await import("./vault.server");
+    return refreshVaultKeysNow();
+  });
+
 export const getHealthStatus = createServerFn({ method: "POST" })
   .middleware([requireAuraAdmin])
   .handler(async ({ context }) => {

@@ -275,11 +275,18 @@ export async function* fleetStream(opts: {
   const flat = opts.messages.map((m) => ({ role: m.role, content: vision ? m.content : text(m.content) || " " }));
 
   // Coding uses the dedicated coding credential first, then the coding backups; the chatbot's Gemini and Groq keys are never spent on code.
-  if (task === "code" && !codingAvailable(tier)) throw new Error(await codingUnavailableMessage());
+  if (task === "code" && !codingAvailable(tier)) {
+    // The key may have been added to the vault since the last load; ask again (at most once per 5 minutes).
+    await (await import("./vault.server")).refreshVaultForMissingKey(`coding:${tier}`);
+    if (!codingAvailable(tier)) throw new Error(await codingUnavailableMessage());
+  }
   const crowMessages = crowFallbackMessages(opts.messages, task);
   const ladder = task === "code"
     ? [...codingModels(tier, await ownerCodingModels()).map(model => ({ id: "gemini", model })), ...CODE_BACKUPS.map(id => ({ id, model: PROVIDERS[id]?.model("code") ?? "" }))]
     : [...rankProviders(task, { tier, ...(opts.level ? { level: opts.level } : {}), inputChars: flat.reduce((n, m) => n + (typeof m.content === "string" ? m.content.length : 0), 0) }), ...(crowMessages ? [{ id: "crowllm", model: PROVIDERS["crowllm"]?.model(task) ?? "" }] : [])];
+  if (task !== "code" && !ladder.some((e) => e.id !== "crowllm" && PROVIDERS[e.id]?.key(task, tier))) {
+    await (await import("./vault.server")).refreshVaultForMissingKey(`chat:${tier}`);
+  }
   const effort = opts.effort ?? (opts.thinking ? "high" : "low");
   // Models passed over (cooling down) or tried before the one that answers.
   let passed = 0;
@@ -318,15 +325,28 @@ export async function* fleetStream(opts: {
     try {
       // A reply cut off by max_tokens is continued on the same provider (at most twice) instead of silently ending mid-sentence.
       let rejected = false;
+      // A key the provider rejects is refreshed from the vault once and the request retried once.
+      let liveKey = key;
+      let keyRefreshed = false;
       for (let part = 0; part < 3; part++) {
         const prefix = carried + soFar;
         const msgs = id === "crowllm" ? crowMessages : !prefix ? flat : [...flat, { role: "assistant", content: prefix }, { role: "user", content: "Continue exactly where you stopped. Do not repeat anything or add any preface." }];
-        const res = await fetch(url, {
+        const send = (k: string) => fetch(url, {
           method: "POST",
           signal: ctl.signal,
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${k}` },
           body: JSON.stringify({ model, messages: msgs, stream: true, max_tokens: providerTokenBudget(id, model, opts.maxTokens), ...taskSampling(task), ...(opts.jsonOutput ? { response_format: { type: "json_object" } } : {}), ...((id === "gemini" && model.startsWith("gemini-3")) || (id === "groq" && model.includes("gpt-oss")) ? { reasoning_effort: effort } : {}) }),
         });
+        let res = await send(liveKey);
+        if ((res.status === 401 || res.status === 403) && !keyRefreshed) {
+          keyRefreshed = true;
+          const fresh = (await (await import("./vault.server")).refreshVaultAfterRejection()) ? p.key(task, tier) : undefined;
+          if (fresh && fresh !== liveKey) {
+            await res.body?.cancel().catch(() => {});
+            liveKey = fresh;
+            res = await send(liveKey);
+          }
+        }
         if (!res.ok || !res.body) {
           console.warn(`[fleet] ${id} ${res.status}`);
           // A model that keeps rejecting requests is left alone for longer each time, whatever the status.

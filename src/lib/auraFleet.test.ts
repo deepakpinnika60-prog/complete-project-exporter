@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fleetStream, resetFleetCooldowns, classifyTask, crowFallbackMessages, fleetMashup } from "./auraFleet.server";
 vi.mock("./telegram.server", () => ({ sendTelegram: vi.fn(async () => true) }));
 
+// These tests cover the fleet alone: no key vault is configured, whatever the machine running them has set.
+beforeEach(() => { vi.stubEnv("AURA_VAULT_URL", ""); });
 afterEach(() => { resetFleetCooldowns(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("CrowLLM last-resort backup", () => {
