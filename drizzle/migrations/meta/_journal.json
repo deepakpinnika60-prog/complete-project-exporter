@@ -1,0 +1,132 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798297186449,
+      "tag": "0000_recreate_aura_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798297206001,
+      "tag": "0001_restrict_avatar_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798297216772,
+      "tag": "0002_aura_projects_canvas_quality",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798297231145,
+      "tag": "0003_canvas_revision_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798297241978,
+      "tag": "0004_create_provider_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798297253835,
+      "tag": "0005_aura_app_private_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798297267531,
+      "tag": "0006_aura_live_recovery_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798297282873,
+      "tag": "0007_bug_detector_and_admin_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798297298241,
+      "tag": "0008_aura_research_checkpoints_and_embedding_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798297316470,
+      "tag": "0009_aura_atomic_research_start",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798297336711,
+      "tag": "0010_aura_optional_document_file",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798297351822,
+      "tag": "0011_aura_retry_evidence_freshness",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798297362857,
+      "tag": "0012_create_aura_learning_examples",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798297375795,
+      "tag": "0013_learning_examples_policy_perf",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798297390876,
+      "tag": "0014_privacy_consent_otp_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798297413184,
+      "tag": "0015_app_build_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798297425495,
+      "tag": "0016_create_sky_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798297440388,
+      "tag": "0017_sky_tasks_policy_speed",
+      "breakpoints": true
+    }
+  ]
+}

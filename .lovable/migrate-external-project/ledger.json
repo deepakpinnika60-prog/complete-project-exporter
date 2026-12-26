@@ -1,0 +1,15 @@
+[
+  {"capability":"code","source":"zip archive (TanStack Start, AURA / MAX / Shadow)","outcome":"migrate","status":"verified","next_action":null},
+  {"capability":"schema","source":"drizzle/migrations 0000-0017","outcome":"migrate","status":"verified","next_action":null},
+  {"capability":"records","source":"previous Cloud database","outcome":"migrate","status":"pending","next_action":"User to export table CSVs from the old project, or skip"},
+  {"capability":"auth identities","source":"previous Cloud auth","outcome":"migrate","status":"pending","next_action":"User to export users (email + id), or skip"},
+  {"capability":"authorization","source":"public.user_roles + has_role; owner email gets admin on sign-up","outcome":"migrate","status":"schema verified; admin row pending","next_action":"Owner signs up here to receive the admin role"},
+  {"capability":"uploaded file bytes","source":"avatars, max-artifacts buckets","outcome":"migrate","status":"buckets and owner policies verified; file bytes pending","next_action":"Re-upload or export files from the old project if needed"},
+  {"capability":"sign-in","source":"email/password, Google, Sign in with Lovable","outcome":"migrate","status":"enabled; live sign-in not exercised","next_action":"Sign-up codes need RESEND_API_KEY"},
+  {"capability":"external providers","source":"Gemini, Groq, Tavily, E2B, Resend, Inngest, Meeting BaaS, Firebase, Telegram, Google/GitHub/Canva OAuth","outcome":"preserve","status":"pending","next_action":"User adds keys in Project Settings -> Secrets"},
+  {"capability":"public endpoints","source":"src/routes/api/public/* (cron, inngest, telegram, meetingbaas, apps)","outcome":"preserve","status":"cron routes verified to reject unsigned calls","next_action":"Provider callback URLs must point at the new published address"},
+  {"capability":"schedules","source":"cron: max-tasks, operator-routines, operator-watches, bug-scan","outcome":"preserve","status":"pending","next_action":"Create only after user confirms"},
+  {"capability":"secrets","source":"project secrets","outcome":"preserve","status":"pending","next_action":"GEMINI_API_KEY, GEMINI_CODER_API_KEY, GROQ_API_KEY, TAVILY_API_KEY, MAX_SEAL_SECRET, MCP_TOKEN_SECRET, APP_USER_CONNECTION_KEY_SECRET, AURA_SITE_URL"},
+  {"capability":"cutover","source":"auramax.space, CAP_SERVER_URL for Android/desktop builds","outcome":"preserve","status":"pending","next_action":"Publish, then point the domain and CAP_SERVER_URL at this project"},
+  {"capability":"verification","source":"build, targeted tests, unsigned 401 checks","outcome":"migrate","status":"build OK; 42 targeted tests pass; /api/max and /api/max-workspace return 401 unsigned","next_action":"Live AI and signed-in flows after secrets are added"}
+]

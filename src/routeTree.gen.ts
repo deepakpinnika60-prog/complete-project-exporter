@@ -10,33 +10,758 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccessRouteImport } from './routes/access'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AppsRouteImport } from './routes/apps'
+import { Route as DesktopRouteImport } from './routes/desktop'
+import { Route as DocsRouteImport } from './routes/docs'
+import { Route as DownloadRouteImport } from './routes/download'
+import { Route as MaxRouteImport } from './routes/max'
+import { Route as MeetingsRouteImport } from './routes/meetings'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SkycloudRouteImport } from './routes/skycloud'
+import { Route as ApiAiHealthRouteImport } from './routes/api/ai-health'
+import { Route as ApiAppAiRouteImport } from './routes/api/app-ai'
+import { Route as ApiAppDataRouteImport } from './routes/api/app-data'
+import { Route as ApiAuthOtpRouteImport } from './routes/api/auth-otp'
+import { Route as ApiBrainStatusRouteImport } from './routes/api/brain-status'
+import { Route as ApiChatMailRouteImport } from './routes/api/chat-mail'
+import { Route as ApiChatTitleRouteImport } from './routes/api/chat-title'
+import { Route as ApiDesktopAgentRouteImport } from './routes/api/desktop-agent'
+import { Route as ApiGenerateImageRouteImport } from './routes/api/generate-image'
+import { Route as ApiGenerateVideoRouteImport } from './routes/api/generate-video'
+import { Route as ApiJarvisChatRouteImport } from './routes/api/jarvis-chat'
+import { Route as ApiLiveTokenRouteImport } from './routes/api/live-token'
+import { Route as ApiMaxRouteImport } from './routes/api/max'
+import { Route as ApiMaxWorkspaceRouteImport } from './routes/api/max-workspace'
+import { Route as ApiMeetingsRouteImport } from './routes/api/meetings'
+import { Route as ApiMemoryExtractRouteImport } from './routes/api/memory-extract'
+import { Route as ApiOperatorRouteImport } from './routes/api/operator'
+import { Route as ApiSkyBrainRouteImport } from './routes/api/sky-brain'
+import { Route as ApiSkyCloudRouteImport } from './routes/api/sky-cloud'
+import { Route as ApiSttRouteImport } from './routes/api/stt'
+import { Route as ApiTtsRouteImport } from './routes/api/tts'
+import { Route as ApiUsageRouteImport } from './routes/api/usage'
+import { Route as ApiYtFirstRouteImport } from './routes/api/yt-first'
+import { Route as AppsAppIdRouteImport } from './routes/apps_.$appId'
+import { Route as SkycloudBarRouteImport } from './routes/skycloud_.bar'
+import { Route as ApiMcpAgentRouteImport } from './routes/api/mcp.agent'
+import { Route as ApiMcpCallbackRouteImport } from './routes/api/mcp.callback'
+import { Route as ApiMcpConnectRouteImport } from './routes/api/mcp.connect'
+import { Route as ApiMcpDisconnectRouteImport } from './routes/api/mcp.disconnect'
+import { Route as ApiMcpListRouteImport } from './routes/api/mcp.list'
+import { Route as ApiMcpRunRouteImport } from './routes/api/mcp.run'
+import { Route as ApiPublicAppPhotoRouteImport } from './routes/api/public/app-photo'
+import { Route as ApiPublicErrorReportRouteImport } from './routes/api/public/error-report'
+import { Route as ApiPublicImgRouteImport } from './routes/api/public/img'
+import { Route as ApiPublicInngestRouteImport } from './routes/api/public/inngest'
+import { Route as MaxShareShareIdRouteImport } from './routes/max_.share.$shareId'
+import { Route as ApiOauthGoogleCallbackRouteImport } from './routes/api/oauth/google/callback'
+import { Route as ApiPublicCronBugScanRouteImport } from './routes/api/public/cron/bug-scan'
+import { Route as ApiPublicCronMaxTasksRouteImport } from './routes/api/public/cron/max-tasks'
+import { Route as ApiPublicCronOperatorRoutinesRouteImport } from './routes/api/public/cron/operator-routines'
+import { Route as ApiPublicCronOperatorWatchesRouteImport } from './routes/api/public/cron/operator-watches'
+import { Route as ApiPublicMeetingbaasWebhookRouteImport } from './routes/api/public/meetingbaas/webhook'
+import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
+import { Route as ApiOauthGoogleReturnStateRouteImport } from './routes/api/oauth/google/return.$state'
+import { Route as ApiPublicAppsAppIdManifestDotwebmanifestRouteImport } from './routes/api/public/apps/$appId/manifest[.]webmanifest'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccessRoute = AccessRouteImport.update({
+  id: '/access',
+  path: '/access',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppsRoute = AppsRouteImport.update({
+  id: '/apps',
+  path: '/apps',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesktopRoute = DesktopRouteImport.update({
+  id: '/desktop',
+  path: '/desktop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsRoute = DocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DownloadRoute = DownloadRouteImport.update({
+  id: '/download',
+  path: '/download',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MaxRoute = MaxRouteImport.update({
+  id: '/max',
+  path: '/max',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetingsRoute = MeetingsRouteImport.update({
+  id: '/meetings',
+  path: '/meetings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SkycloudRoute = SkycloudRouteImport.update({
+  id: '/skycloud',
+  path: '/skycloud',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiHealthRoute = ApiAiHealthRouteImport.update({
+  id: '/api/ai-health',
+  path: '/api/ai-health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppAiRoute = ApiAppAiRouteImport.update({
+  id: '/api/app-ai',
+  path: '/api/app-ai',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppDataRoute = ApiAppDataRouteImport.update({
+  id: '/api/app-data',
+  path: '/api/app-data',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthOtpRoute = ApiAuthOtpRouteImport.update({
+  id: '/api/auth-otp',
+  path: '/api/auth-otp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBrainStatusRoute = ApiBrainStatusRouteImport.update({
+  id: '/api/brain-status',
+  path: '/api/brain-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiChatMailRoute = ApiChatMailRouteImport.update({
+  id: '/api/chat-mail',
+  path: '/api/chat-mail',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiChatTitleRoute = ApiChatTitleRouteImport.update({
+  id: '/api/chat-title',
+  path: '/api/chat-title',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDesktopAgentRoute = ApiDesktopAgentRouteImport.update({
+  id: '/api/desktop-agent',
+  path: '/api/desktop-agent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGenerateImageRoute = ApiGenerateImageRouteImport.update({
+  id: '/api/generate-image',
+  path: '/api/generate-image',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGenerateVideoRoute = ApiGenerateVideoRouteImport.update({
+  id: '/api/generate-video',
+  path: '/api/generate-video',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiJarvisChatRoute = ApiJarvisChatRouteImport.update({
+  id: '/api/jarvis-chat',
+  path: '/api/jarvis-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLiveTokenRoute = ApiLiveTokenRouteImport.update({
+  id: '/api/live-token',
+  path: '/api/live-token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMaxRoute = ApiMaxRouteImport.update({
+  id: '/api/max',
+  path: '/api/max',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMaxWorkspaceRoute = ApiMaxWorkspaceRouteImport.update({
+  id: '/api/max-workspace',
+  path: '/api/max-workspace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMeetingsRoute = ApiMeetingsRouteImport.update({
+  id: '/api/meetings',
+  path: '/api/meetings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMemoryExtractRoute = ApiMemoryExtractRouteImport.update({
+  id: '/api/memory-extract',
+  path: '/api/memory-extract',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOperatorRoute = ApiOperatorRouteImport.update({
+  id: '/api/operator',
+  path: '/api/operator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSkyBrainRoute = ApiSkyBrainRouteImport.update({
+  id: '/api/sky-brain',
+  path: '/api/sky-brain',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSkyCloudRoute = ApiSkyCloudRouteImport.update({
+  id: '/api/sky-cloud',
+  path: '/api/sky-cloud',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSttRoute = ApiSttRouteImport.update({
+  id: '/api/stt',
+  path: '/api/stt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTtsRoute = ApiTtsRouteImport.update({
+  id: '/api/tts',
+  path: '/api/tts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiUsageRoute = ApiUsageRouteImport.update({
+  id: '/api/usage',
+  path: '/api/usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiYtFirstRoute = ApiYtFirstRouteImport.update({
+  id: '/api/yt-first',
+  path: '/api/yt-first',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppsAppIdRoute = AppsAppIdRouteImport.update({
+  id: '/apps_/$appId',
+  path: '/apps/$appId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SkycloudBarRoute = SkycloudBarRouteImport.update({
+  id: '/skycloud_/bar',
+  path: '/skycloud/bar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpAgentRoute = ApiMcpAgentRouteImport.update({
+  id: '/api/mcp/agent',
+  path: '/api/mcp/agent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpCallbackRoute = ApiMcpCallbackRouteImport.update({
+  id: '/api/mcp/callback',
+  path: '/api/mcp/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpConnectRoute = ApiMcpConnectRouteImport.update({
+  id: '/api/mcp/connect',
+  path: '/api/mcp/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpDisconnectRoute = ApiMcpDisconnectRouteImport.update({
+  id: '/api/mcp/disconnect',
+  path: '/api/mcp/disconnect',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpListRoute = ApiMcpListRouteImport.update({
+  id: '/api/mcp/list',
+  path: '/api/mcp/list',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpRunRoute = ApiMcpRunRouteImport.update({
+  id: '/api/mcp/run',
+  path: '/api/mcp/run',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAppPhotoRoute = ApiPublicAppPhotoRouteImport.update({
+  id: '/api/public/app-photo',
+  path: '/api/public/app-photo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicErrorReportRoute = ApiPublicErrorReportRouteImport.update({
+  id: '/api/public/error-report',
+  path: '/api/public/error-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicImgRoute = ApiPublicImgRouteImport.update({
+  id: '/api/public/img',
+  path: '/api/public/img',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicInngestRoute = ApiPublicInngestRouteImport.update({
+  id: '/api/public/inngest',
+  path: '/api/public/inngest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MaxShareShareIdRoute = MaxShareShareIdRouteImport.update({
+  id: '/max_/share/$shareId',
+  path: '/max/share/$shareId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOauthGoogleCallbackRoute = ApiOauthGoogleCallbackRouteImport.update({
+  id: '/api/oauth/google/callback',
+  path: '/api/oauth/google/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCronBugScanRoute = ApiPublicCronBugScanRouteImport.update({
+  id: '/api/public/cron/bug-scan',
+  path: '/api/public/cron/bug-scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCronMaxTasksRoute = ApiPublicCronMaxTasksRouteImport.update({
+  id: '/api/public/cron/max-tasks',
+  path: '/api/public/cron/max-tasks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCronOperatorRoutinesRoute =
+  ApiPublicCronOperatorRoutinesRouteImport.update({
+    id: '/api/public/cron/operator-routines',
+    path: '/api/public/cron/operator-routines',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicCronOperatorWatchesRoute =
+  ApiPublicCronOperatorWatchesRouteImport.update({
+    id: '/api/public/cron/operator-watches',
+    path: '/api/public/cron/operator-watches',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicMeetingbaasWebhookRoute =
+  ApiPublicMeetingbaasWebhookRouteImport.update({
+    id: '/api/public/meetingbaas/webhook',
+    path: '/api/public/meetingbaas/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicTelegramWebhookRoute =
+  ApiPublicTelegramWebhookRouteImport.update({
+    id: '/api/public/telegram/webhook',
+    path: '/api/public/telegram/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiOauthGoogleReturnStateRoute =
+  ApiOauthGoogleReturnStateRouteImport.update({
+    id: '/api/oauth/google/return/$state',
+    path: '/api/oauth/google/return/$state',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicAppsAppIdManifestDotwebmanifestRoute =
+  ApiPublicAppsAppIdManifestDotwebmanifestRouteImport.update({
+    id: '/api/public/apps/$appId/manifest.webmanifest',
+    path: '/api/public/apps/$appId/manifest.webmanifest',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/access': typeof AccessRoute
+  '/admin': typeof AdminRoute
+  '/apps': typeof AppsRoute
+  '/desktop': typeof DesktopRoute
+  '/docs': typeof DocsRoute
+  '/download': typeof DownloadRoute
+  '/max': typeof MaxRoute
+  '/meetings': typeof MeetingsRoute
+  '/privacy': typeof PrivacyRoute
+  '/skycloud': typeof SkycloudRoute
+  '/api/ai-health': typeof ApiAiHealthRoute
+  '/api/app-ai': typeof ApiAppAiRoute
+  '/api/app-data': typeof ApiAppDataRoute
+  '/api/auth-otp': typeof ApiAuthOtpRoute
+  '/api/brain-status': typeof ApiBrainStatusRoute
+  '/api/chat-mail': typeof ApiChatMailRoute
+  '/api/chat-title': typeof ApiChatTitleRoute
+  '/api/desktop-agent': typeof ApiDesktopAgentRoute
+  '/api/generate-image': typeof ApiGenerateImageRoute
+  '/api/generate-video': typeof ApiGenerateVideoRoute
+  '/api/jarvis-chat': typeof ApiJarvisChatRoute
+  '/api/live-token': typeof ApiLiveTokenRoute
+  '/api/max': typeof ApiMaxRoute
+  '/api/max-workspace': typeof ApiMaxWorkspaceRoute
+  '/api/meetings': typeof ApiMeetingsRoute
+  '/api/memory-extract': typeof ApiMemoryExtractRoute
+  '/api/operator': typeof ApiOperatorRoute
+  '/api/sky-brain': typeof ApiSkyBrainRoute
+  '/api/sky-cloud': typeof ApiSkyCloudRoute
+  '/api/stt': typeof ApiSttRoute
+  '/api/tts': typeof ApiTtsRoute
+  '/api/usage': typeof ApiUsageRoute
+  '/api/yt-first': typeof ApiYtFirstRoute
+  '/apps/$appId': typeof AppsAppIdRoute
+  '/skycloud/bar': typeof SkycloudBarRoute
+  '/api/mcp/agent': typeof ApiMcpAgentRoute
+  '/api/mcp/callback': typeof ApiMcpCallbackRoute
+  '/api/mcp/connect': typeof ApiMcpConnectRoute
+  '/api/mcp/disconnect': typeof ApiMcpDisconnectRoute
+  '/api/mcp/list': typeof ApiMcpListRoute
+  '/api/mcp/run': typeof ApiMcpRunRoute
+  '/api/public/app-photo': typeof ApiPublicAppPhotoRoute
+  '/api/public/error-report': typeof ApiPublicErrorReportRoute
+  '/api/public/img': typeof ApiPublicImgRoute
+  '/api/public/inngest': typeof ApiPublicInngestRoute
+  '/max/share/$shareId': typeof MaxShareShareIdRoute
+  '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/public/cron/bug-scan': typeof ApiPublicCronBugScanRoute
+  '/api/public/cron/max-tasks': typeof ApiPublicCronMaxTasksRoute
+  '/api/public/cron/operator-routines': typeof ApiPublicCronOperatorRoutinesRoute
+  '/api/public/cron/operator-watches': typeof ApiPublicCronOperatorWatchesRoute
+  '/api/public/meetingbaas/webhook': typeof ApiPublicMeetingbaasWebhookRoute
+  '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/oauth/google/return/$state': typeof ApiOauthGoogleReturnStateRoute
+  '/api/public/apps/$appId/manifest.webmanifest': typeof ApiPublicAppsAppIdManifestDotwebmanifestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/access': typeof AccessRoute
+  '/admin': typeof AdminRoute
+  '/apps': typeof AppsRoute
+  '/desktop': typeof DesktopRoute
+  '/docs': typeof DocsRoute
+  '/download': typeof DownloadRoute
+  '/max': typeof MaxRoute
+  '/meetings': typeof MeetingsRoute
+  '/privacy': typeof PrivacyRoute
+  '/skycloud': typeof SkycloudRoute
+  '/api/ai-health': typeof ApiAiHealthRoute
+  '/api/app-ai': typeof ApiAppAiRoute
+  '/api/app-data': typeof ApiAppDataRoute
+  '/api/auth-otp': typeof ApiAuthOtpRoute
+  '/api/brain-status': typeof ApiBrainStatusRoute
+  '/api/chat-mail': typeof ApiChatMailRoute
+  '/api/chat-title': typeof ApiChatTitleRoute
+  '/api/desktop-agent': typeof ApiDesktopAgentRoute
+  '/api/generate-image': typeof ApiGenerateImageRoute
+  '/api/generate-video': typeof ApiGenerateVideoRoute
+  '/api/jarvis-chat': typeof ApiJarvisChatRoute
+  '/api/live-token': typeof ApiLiveTokenRoute
+  '/api/max': typeof ApiMaxRoute
+  '/api/max-workspace': typeof ApiMaxWorkspaceRoute
+  '/api/meetings': typeof ApiMeetingsRoute
+  '/api/memory-extract': typeof ApiMemoryExtractRoute
+  '/api/operator': typeof ApiOperatorRoute
+  '/api/sky-brain': typeof ApiSkyBrainRoute
+  '/api/sky-cloud': typeof ApiSkyCloudRoute
+  '/api/stt': typeof ApiSttRoute
+  '/api/tts': typeof ApiTtsRoute
+  '/api/usage': typeof ApiUsageRoute
+  '/api/yt-first': typeof ApiYtFirstRoute
+  '/apps/$appId': typeof AppsAppIdRoute
+  '/skycloud/bar': typeof SkycloudBarRoute
+  '/api/mcp/agent': typeof ApiMcpAgentRoute
+  '/api/mcp/callback': typeof ApiMcpCallbackRoute
+  '/api/mcp/connect': typeof ApiMcpConnectRoute
+  '/api/mcp/disconnect': typeof ApiMcpDisconnectRoute
+  '/api/mcp/list': typeof ApiMcpListRoute
+  '/api/mcp/run': typeof ApiMcpRunRoute
+  '/api/public/app-photo': typeof ApiPublicAppPhotoRoute
+  '/api/public/error-report': typeof ApiPublicErrorReportRoute
+  '/api/public/img': typeof ApiPublicImgRoute
+  '/api/public/inngest': typeof ApiPublicInngestRoute
+  '/max/share/$shareId': typeof MaxShareShareIdRoute
+  '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/public/cron/bug-scan': typeof ApiPublicCronBugScanRoute
+  '/api/public/cron/max-tasks': typeof ApiPublicCronMaxTasksRoute
+  '/api/public/cron/operator-routines': typeof ApiPublicCronOperatorRoutinesRoute
+  '/api/public/cron/operator-watches': typeof ApiPublicCronOperatorWatchesRoute
+  '/api/public/meetingbaas/webhook': typeof ApiPublicMeetingbaasWebhookRoute
+  '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/oauth/google/return/$state': typeof ApiOauthGoogleReturnStateRoute
+  '/api/public/apps/$appId/manifest.webmanifest': typeof ApiPublicAppsAppIdManifestDotwebmanifestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/access': typeof AccessRoute
+  '/admin': typeof AdminRoute
+  '/apps': typeof AppsRoute
+  '/desktop': typeof DesktopRoute
+  '/docs': typeof DocsRoute
+  '/download': typeof DownloadRoute
+  '/max': typeof MaxRoute
+  '/meetings': typeof MeetingsRoute
+  '/privacy': typeof PrivacyRoute
+  '/skycloud': typeof SkycloudRoute
+  '/api/ai-health': typeof ApiAiHealthRoute
+  '/api/app-ai': typeof ApiAppAiRoute
+  '/api/app-data': typeof ApiAppDataRoute
+  '/api/auth-otp': typeof ApiAuthOtpRoute
+  '/api/brain-status': typeof ApiBrainStatusRoute
+  '/api/chat-mail': typeof ApiChatMailRoute
+  '/api/chat-title': typeof ApiChatTitleRoute
+  '/api/desktop-agent': typeof ApiDesktopAgentRoute
+  '/api/generate-image': typeof ApiGenerateImageRoute
+  '/api/generate-video': typeof ApiGenerateVideoRoute
+  '/api/jarvis-chat': typeof ApiJarvisChatRoute
+  '/api/live-token': typeof ApiLiveTokenRoute
+  '/api/max': typeof ApiMaxRoute
+  '/api/max-workspace': typeof ApiMaxWorkspaceRoute
+  '/api/meetings': typeof ApiMeetingsRoute
+  '/api/memory-extract': typeof ApiMemoryExtractRoute
+  '/api/operator': typeof ApiOperatorRoute
+  '/api/sky-brain': typeof ApiSkyBrainRoute
+  '/api/sky-cloud': typeof ApiSkyCloudRoute
+  '/api/stt': typeof ApiSttRoute
+  '/api/tts': typeof ApiTtsRoute
+  '/api/usage': typeof ApiUsageRoute
+  '/api/yt-first': typeof ApiYtFirstRoute
+  '/apps_/$appId': typeof AppsAppIdRoute
+  '/skycloud_/bar': typeof SkycloudBarRoute
+  '/api/mcp/agent': typeof ApiMcpAgentRoute
+  '/api/mcp/callback': typeof ApiMcpCallbackRoute
+  '/api/mcp/connect': typeof ApiMcpConnectRoute
+  '/api/mcp/disconnect': typeof ApiMcpDisconnectRoute
+  '/api/mcp/list': typeof ApiMcpListRoute
+  '/api/mcp/run': typeof ApiMcpRunRoute
+  '/api/public/app-photo': typeof ApiPublicAppPhotoRoute
+  '/api/public/error-report': typeof ApiPublicErrorReportRoute
+  '/api/public/img': typeof ApiPublicImgRoute
+  '/api/public/inngest': typeof ApiPublicInngestRoute
+  '/max_/share/$shareId': typeof MaxShareShareIdRoute
+  '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/public/cron/bug-scan': typeof ApiPublicCronBugScanRoute
+  '/api/public/cron/max-tasks': typeof ApiPublicCronMaxTasksRoute
+  '/api/public/cron/operator-routines': typeof ApiPublicCronOperatorRoutinesRoute
+  '/api/public/cron/operator-watches': typeof ApiPublicCronOperatorWatchesRoute
+  '/api/public/meetingbaas/webhook': typeof ApiPublicMeetingbaasWebhookRoute
+  '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/oauth/google/return/$state': typeof ApiOauthGoogleReturnStateRoute
+  '/api/public/apps/$appId/manifest.webmanifest': typeof ApiPublicAppsAppIdManifestDotwebmanifestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/access'
+    | '/admin'
+    | '/apps'
+    | '/desktop'
+    | '/docs'
+    | '/download'
+    | '/max'
+    | '/meetings'
+    | '/privacy'
+    | '/skycloud'
+    | '/api/ai-health'
+    | '/api/app-ai'
+    | '/api/app-data'
+    | '/api/auth-otp'
+    | '/api/brain-status'
+    | '/api/chat-mail'
+    | '/api/chat-title'
+    | '/api/desktop-agent'
+    | '/api/generate-image'
+    | '/api/generate-video'
+    | '/api/jarvis-chat'
+    | '/api/live-token'
+    | '/api/max'
+    | '/api/max-workspace'
+    | '/api/meetings'
+    | '/api/memory-extract'
+    | '/api/operator'
+    | '/api/sky-brain'
+    | '/api/sky-cloud'
+    | '/api/stt'
+    | '/api/tts'
+    | '/api/usage'
+    | '/api/yt-first'
+    | '/apps/$appId'
+    | '/skycloud/bar'
+    | '/api/mcp/agent'
+    | '/api/mcp/callback'
+    | '/api/mcp/connect'
+    | '/api/mcp/disconnect'
+    | '/api/mcp/list'
+    | '/api/mcp/run'
+    | '/api/public/app-photo'
+    | '/api/public/error-report'
+    | '/api/public/img'
+    | '/api/public/inngest'
+    | '/max/share/$shareId'
+    | '/api/oauth/google/callback'
+    | '/api/public/cron/bug-scan'
+    | '/api/public/cron/max-tasks'
+    | '/api/public/cron/operator-routines'
+    | '/api/public/cron/operator-watches'
+    | '/api/public/meetingbaas/webhook'
+    | '/api/public/telegram/webhook'
+    | '/api/oauth/google/return/$state'
+    | '/api/public/apps/$appId/manifest.webmanifest'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/access'
+    | '/admin'
+    | '/apps'
+    | '/desktop'
+    | '/docs'
+    | '/download'
+    | '/max'
+    | '/meetings'
+    | '/privacy'
+    | '/skycloud'
+    | '/api/ai-health'
+    | '/api/app-ai'
+    | '/api/app-data'
+    | '/api/auth-otp'
+    | '/api/brain-status'
+    | '/api/chat-mail'
+    | '/api/chat-title'
+    | '/api/desktop-agent'
+    | '/api/generate-image'
+    | '/api/generate-video'
+    | '/api/jarvis-chat'
+    | '/api/live-token'
+    | '/api/max'
+    | '/api/max-workspace'
+    | '/api/meetings'
+    | '/api/memory-extract'
+    | '/api/operator'
+    | '/api/sky-brain'
+    | '/api/sky-cloud'
+    | '/api/stt'
+    | '/api/tts'
+    | '/api/usage'
+    | '/api/yt-first'
+    | '/apps/$appId'
+    | '/skycloud/bar'
+    | '/api/mcp/agent'
+    | '/api/mcp/callback'
+    | '/api/mcp/connect'
+    | '/api/mcp/disconnect'
+    | '/api/mcp/list'
+    | '/api/mcp/run'
+    | '/api/public/app-photo'
+    | '/api/public/error-report'
+    | '/api/public/img'
+    | '/api/public/inngest'
+    | '/max/share/$shareId'
+    | '/api/oauth/google/callback'
+    | '/api/public/cron/bug-scan'
+    | '/api/public/cron/max-tasks'
+    | '/api/public/cron/operator-routines'
+    | '/api/public/cron/operator-watches'
+    | '/api/public/meetingbaas/webhook'
+    | '/api/public/telegram/webhook'
+    | '/api/oauth/google/return/$state'
+    | '/api/public/apps/$appId/manifest.webmanifest'
+  id:
+    | '__root__'
+    | '/'
+    | '/access'
+    | '/admin'
+    | '/apps'
+    | '/desktop'
+    | '/docs'
+    | '/download'
+    | '/max'
+    | '/meetings'
+    | '/privacy'
+    | '/skycloud'
+    | '/api/ai-health'
+    | '/api/app-ai'
+    | '/api/app-data'
+    | '/api/auth-otp'
+    | '/api/brain-status'
+    | '/api/chat-mail'
+    | '/api/chat-title'
+    | '/api/desktop-agent'
+    | '/api/generate-image'
+    | '/api/generate-video'
+    | '/api/jarvis-chat'
+    | '/api/live-token'
+    | '/api/max'
+    | '/api/max-workspace'
+    | '/api/meetings'
+    | '/api/memory-extract'
+    | '/api/operator'
+    | '/api/sky-brain'
+    | '/api/sky-cloud'
+    | '/api/stt'
+    | '/api/tts'
+    | '/api/usage'
+    | '/api/yt-first'
+    | '/apps_/$appId'
+    | '/skycloud_/bar'
+    | '/api/mcp/agent'
+    | '/api/mcp/callback'
+    | '/api/mcp/connect'
+    | '/api/mcp/disconnect'
+    | '/api/mcp/list'
+    | '/api/mcp/run'
+    | '/api/public/app-photo'
+    | '/api/public/error-report'
+    | '/api/public/img'
+    | '/api/public/inngest'
+    | '/max_/share/$shareId'
+    | '/api/oauth/google/callback'
+    | '/api/public/cron/bug-scan'
+    | '/api/public/cron/max-tasks'
+    | '/api/public/cron/operator-routines'
+    | '/api/public/cron/operator-watches'
+    | '/api/public/meetingbaas/webhook'
+    | '/api/public/telegram/webhook'
+    | '/api/oauth/google/return/$state'
+    | '/api/public/apps/$appId/manifest.webmanifest'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccessRoute: typeof AccessRoute
+  AdminRoute: typeof AdminRoute
+  AppsRoute: typeof AppsRoute
+  DesktopRoute: typeof DesktopRoute
+  DocsRoute: typeof DocsRoute
+  DownloadRoute: typeof DownloadRoute
+  MaxRoute: typeof MaxRoute
+  MeetingsRoute: typeof MeetingsRoute
+  PrivacyRoute: typeof PrivacyRoute
+  SkycloudRoute: typeof SkycloudRoute
+  ApiAiHealthRoute: typeof ApiAiHealthRoute
+  ApiAppAiRoute: typeof ApiAppAiRoute
+  ApiAppDataRoute: typeof ApiAppDataRoute
+  ApiAuthOtpRoute: typeof ApiAuthOtpRoute
+  ApiBrainStatusRoute: typeof ApiBrainStatusRoute
+  ApiChatMailRoute: typeof ApiChatMailRoute
+  ApiChatTitleRoute: typeof ApiChatTitleRoute
+  ApiDesktopAgentRoute: typeof ApiDesktopAgentRoute
+  ApiGenerateImageRoute: typeof ApiGenerateImageRoute
+  ApiGenerateVideoRoute: typeof ApiGenerateVideoRoute
+  ApiJarvisChatRoute: typeof ApiJarvisChatRoute
+  ApiLiveTokenRoute: typeof ApiLiveTokenRoute
+  ApiMaxRoute: typeof ApiMaxRoute
+  ApiMaxWorkspaceRoute: typeof ApiMaxWorkspaceRoute
+  ApiMeetingsRoute: typeof ApiMeetingsRoute
+  ApiMemoryExtractRoute: typeof ApiMemoryExtractRoute
+  ApiOperatorRoute: typeof ApiOperatorRoute
+  ApiSkyBrainRoute: typeof ApiSkyBrainRoute
+  ApiSkyCloudRoute: typeof ApiSkyCloudRoute
+  ApiSttRoute: typeof ApiSttRoute
+  ApiTtsRoute: typeof ApiTtsRoute
+  ApiUsageRoute: typeof ApiUsageRoute
+  ApiYtFirstRoute: typeof ApiYtFirstRoute
+  AppsAppIdRoute: typeof AppsAppIdRoute
+  SkycloudBarRoute: typeof SkycloudBarRoute
+  ApiMcpAgentRoute: typeof ApiMcpAgentRoute
+  ApiMcpCallbackRoute: typeof ApiMcpCallbackRoute
+  ApiMcpConnectRoute: typeof ApiMcpConnectRoute
+  ApiMcpDisconnectRoute: typeof ApiMcpDisconnectRoute
+  ApiMcpListRoute: typeof ApiMcpListRoute
+  ApiMcpRunRoute: typeof ApiMcpRunRoute
+  ApiPublicAppPhotoRoute: typeof ApiPublicAppPhotoRoute
+  ApiPublicErrorReportRoute: typeof ApiPublicErrorReportRoute
+  ApiPublicImgRoute: typeof ApiPublicImgRoute
+  ApiPublicInngestRoute: typeof ApiPublicInngestRoute
+  MaxShareShareIdRoute: typeof MaxShareShareIdRoute
+  ApiOauthGoogleCallbackRoute: typeof ApiOauthGoogleCallbackRoute
+  ApiPublicCronBugScanRoute: typeof ApiPublicCronBugScanRoute
+  ApiPublicCronMaxTasksRoute: typeof ApiPublicCronMaxTasksRoute
+  ApiPublicCronOperatorRoutinesRoute: typeof ApiPublicCronOperatorRoutinesRoute
+  ApiPublicCronOperatorWatchesRoute: typeof ApiPublicCronOperatorWatchesRoute
+  ApiPublicMeetingbaasWebhookRoute: typeof ApiPublicMeetingbaasWebhookRoute
+  ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
+  ApiOauthGoogleReturnStateRoute: typeof ApiOauthGoogleReturnStateRoute
+  ApiPublicAppsAppIdManifestDotwebmanifestRoute: typeof ApiPublicAppsAppIdManifestDotwebmanifestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +773,452 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/access': {
+      id: '/access'
+      path: '/access'
+      fullPath: '/access'
+      preLoaderRoute: typeof AccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apps': {
+      id: '/apps'
+      path: '/apps'
+      fullPath: '/apps'
+      preLoaderRoute: typeof AppsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/desktop': {
+      id: '/desktop'
+      path: '/desktop'
+      fullPath: '/desktop'
+      preLoaderRoute: typeof DesktopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs': {
+      id: '/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof DocsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/download': {
+      id: '/download'
+      path: '/download'
+      fullPath: '/download'
+      preLoaderRoute: typeof DownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/max': {
+      id: '/max'
+      path: '/max'
+      fullPath: '/max'
+      preLoaderRoute: typeof MaxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meetings': {
+      id: '/meetings'
+      path: '/meetings'
+      fullPath: '/meetings'
+      preLoaderRoute: typeof MeetingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/skycloud': {
+      id: '/skycloud'
+      path: '/skycloud'
+      fullPath: '/skycloud'
+      preLoaderRoute: typeof SkycloudRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-health': {
+      id: '/api/ai-health'
+      path: '/api/ai-health'
+      fullPath: '/api/ai-health'
+      preLoaderRoute: typeof ApiAiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app-ai': {
+      id: '/api/app-ai'
+      path: '/api/app-ai'
+      fullPath: '/api/app-ai'
+      preLoaderRoute: typeof ApiAppAiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app-data': {
+      id: '/api/app-data'
+      path: '/api/app-data'
+      fullPath: '/api/app-data'
+      preLoaderRoute: typeof ApiAppDataRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth-otp': {
+      id: '/api/auth-otp'
+      path: '/api/auth-otp'
+      fullPath: '/api/auth-otp'
+      preLoaderRoute: typeof ApiAuthOtpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/brain-status': {
+      id: '/api/brain-status'
+      path: '/api/brain-status'
+      fullPath: '/api/brain-status'
+      preLoaderRoute: typeof ApiBrainStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/chat-mail': {
+      id: '/api/chat-mail'
+      path: '/api/chat-mail'
+      fullPath: '/api/chat-mail'
+      preLoaderRoute: typeof ApiChatMailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/chat-title': {
+      id: '/api/chat-title'
+      path: '/api/chat-title'
+      fullPath: '/api/chat-title'
+      preLoaderRoute: typeof ApiChatTitleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/desktop-agent': {
+      id: '/api/desktop-agent'
+      path: '/api/desktop-agent'
+      fullPath: '/api/desktop-agent'
+      preLoaderRoute: typeof ApiDesktopAgentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/generate-image': {
+      id: '/api/generate-image'
+      path: '/api/generate-image'
+      fullPath: '/api/generate-image'
+      preLoaderRoute: typeof ApiGenerateImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/generate-video': {
+      id: '/api/generate-video'
+      path: '/api/generate-video'
+      fullPath: '/api/generate-video'
+      preLoaderRoute: typeof ApiGenerateVideoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/jarvis-chat': {
+      id: '/api/jarvis-chat'
+      path: '/api/jarvis-chat'
+      fullPath: '/api/jarvis-chat'
+      preLoaderRoute: typeof ApiJarvisChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/live-token': {
+      id: '/api/live-token'
+      path: '/api/live-token'
+      fullPath: '/api/live-token'
+      preLoaderRoute: typeof ApiLiveTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/max': {
+      id: '/api/max'
+      path: '/api/max'
+      fullPath: '/api/max'
+      preLoaderRoute: typeof ApiMaxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/max-workspace': {
+      id: '/api/max-workspace'
+      path: '/api/max-workspace'
+      fullPath: '/api/max-workspace'
+      preLoaderRoute: typeof ApiMaxWorkspaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/meetings': {
+      id: '/api/meetings'
+      path: '/api/meetings'
+      fullPath: '/api/meetings'
+      preLoaderRoute: typeof ApiMeetingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/memory-extract': {
+      id: '/api/memory-extract'
+      path: '/api/memory-extract'
+      fullPath: '/api/memory-extract'
+      preLoaderRoute: typeof ApiMemoryExtractRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/operator': {
+      id: '/api/operator'
+      path: '/api/operator'
+      fullPath: '/api/operator'
+      preLoaderRoute: typeof ApiOperatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sky-brain': {
+      id: '/api/sky-brain'
+      path: '/api/sky-brain'
+      fullPath: '/api/sky-brain'
+      preLoaderRoute: typeof ApiSkyBrainRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sky-cloud': {
+      id: '/api/sky-cloud'
+      path: '/api/sky-cloud'
+      fullPath: '/api/sky-cloud'
+      preLoaderRoute: typeof ApiSkyCloudRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/stt': {
+      id: '/api/stt'
+      path: '/api/stt'
+      fullPath: '/api/stt'
+      preLoaderRoute: typeof ApiSttRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tts': {
+      id: '/api/tts'
+      path: '/api/tts'
+      fullPath: '/api/tts'
+      preLoaderRoute: typeof ApiTtsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/usage': {
+      id: '/api/usage'
+      path: '/api/usage'
+      fullPath: '/api/usage'
+      preLoaderRoute: typeof ApiUsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/yt-first': {
+      id: '/api/yt-first'
+      path: '/api/yt-first'
+      fullPath: '/api/yt-first'
+      preLoaderRoute: typeof ApiYtFirstRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apps_/$appId': {
+      id: '/apps_/$appId'
+      path: '/apps/$appId'
+      fullPath: '/apps/$appId'
+      preLoaderRoute: typeof AppsAppIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/skycloud_/bar': {
+      id: '/skycloud_/bar'
+      path: '/skycloud/bar'
+      fullPath: '/skycloud/bar'
+      preLoaderRoute: typeof SkycloudBarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp/agent': {
+      id: '/api/mcp/agent'
+      path: '/api/mcp/agent'
+      fullPath: '/api/mcp/agent'
+      preLoaderRoute: typeof ApiMcpAgentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp/callback': {
+      id: '/api/mcp/callback'
+      path: '/api/mcp/callback'
+      fullPath: '/api/mcp/callback'
+      preLoaderRoute: typeof ApiMcpCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp/connect': {
+      id: '/api/mcp/connect'
+      path: '/api/mcp/connect'
+      fullPath: '/api/mcp/connect'
+      preLoaderRoute: typeof ApiMcpConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp/disconnect': {
+      id: '/api/mcp/disconnect'
+      path: '/api/mcp/disconnect'
+      fullPath: '/api/mcp/disconnect'
+      preLoaderRoute: typeof ApiMcpDisconnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp/list': {
+      id: '/api/mcp/list'
+      path: '/api/mcp/list'
+      fullPath: '/api/mcp/list'
+      preLoaderRoute: typeof ApiMcpListRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp/run': {
+      id: '/api/mcp/run'
+      path: '/api/mcp/run'
+      fullPath: '/api/mcp/run'
+      preLoaderRoute: typeof ApiMcpRunRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/app-photo': {
+      id: '/api/public/app-photo'
+      path: '/api/public/app-photo'
+      fullPath: '/api/public/app-photo'
+      preLoaderRoute: typeof ApiPublicAppPhotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/error-report': {
+      id: '/api/public/error-report'
+      path: '/api/public/error-report'
+      fullPath: '/api/public/error-report'
+      preLoaderRoute: typeof ApiPublicErrorReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/img': {
+      id: '/api/public/img'
+      path: '/api/public/img'
+      fullPath: '/api/public/img'
+      preLoaderRoute: typeof ApiPublicImgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/inngest': {
+      id: '/api/public/inngest'
+      path: '/api/public/inngest'
+      fullPath: '/api/public/inngest'
+      preLoaderRoute: typeof ApiPublicInngestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/max_/share/$shareId': {
+      id: '/max_/share/$shareId'
+      path: '/max/share/$shareId'
+      fullPath: '/max/share/$shareId'
+      preLoaderRoute: typeof MaxShareShareIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/oauth/google/callback': {
+      id: '/api/oauth/google/callback'
+      path: '/api/oauth/google/callback'
+      fullPath: '/api/oauth/google/callback'
+      preLoaderRoute: typeof ApiOauthGoogleCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cron/bug-scan': {
+      id: '/api/public/cron/bug-scan'
+      path: '/api/public/cron/bug-scan'
+      fullPath: '/api/public/cron/bug-scan'
+      preLoaderRoute: typeof ApiPublicCronBugScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cron/max-tasks': {
+      id: '/api/public/cron/max-tasks'
+      path: '/api/public/cron/max-tasks'
+      fullPath: '/api/public/cron/max-tasks'
+      preLoaderRoute: typeof ApiPublicCronMaxTasksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cron/operator-routines': {
+      id: '/api/public/cron/operator-routines'
+      path: '/api/public/cron/operator-routines'
+      fullPath: '/api/public/cron/operator-routines'
+      preLoaderRoute: typeof ApiPublicCronOperatorRoutinesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cron/operator-watches': {
+      id: '/api/public/cron/operator-watches'
+      path: '/api/public/cron/operator-watches'
+      fullPath: '/api/public/cron/operator-watches'
+      preLoaderRoute: typeof ApiPublicCronOperatorWatchesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/meetingbaas/webhook': {
+      id: '/api/public/meetingbaas/webhook'
+      path: '/api/public/meetingbaas/webhook'
+      fullPath: '/api/public/meetingbaas/webhook'
+      preLoaderRoute: typeof ApiPublicMeetingbaasWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/telegram/webhook': {
+      id: '/api/public/telegram/webhook'
+      path: '/api/public/telegram/webhook'
+      fullPath: '/api/public/telegram/webhook'
+      preLoaderRoute: typeof ApiPublicTelegramWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/oauth/google/return/$state': {
+      id: '/api/oauth/google/return/$state'
+      path: '/api/oauth/google/return/$state'
+      fullPath: '/api/oauth/google/return/$state'
+      preLoaderRoute: typeof ApiOauthGoogleReturnStateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/apps/$appId/manifest.webmanifest': {
+      id: '/api/public/apps/$appId/manifest.webmanifest'
+      path: '/api/public/apps/$appId/manifest.webmanifest'
+      fullPath: '/api/public/apps/$appId/manifest.webmanifest'
+      preLoaderRoute: typeof ApiPublicAppsAppIdManifestDotwebmanifestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccessRoute: AccessRoute,
+  AdminRoute: AdminRoute,
+  AppsRoute: AppsRoute,
+  DesktopRoute: DesktopRoute,
+  DocsRoute: DocsRoute,
+  DownloadRoute: DownloadRoute,
+  MaxRoute: MaxRoute,
+  MeetingsRoute: MeetingsRoute,
+  PrivacyRoute: PrivacyRoute,
+  SkycloudRoute: SkycloudRoute,
+  ApiAiHealthRoute: ApiAiHealthRoute,
+  ApiAppAiRoute: ApiAppAiRoute,
+  ApiAppDataRoute: ApiAppDataRoute,
+  ApiAuthOtpRoute: ApiAuthOtpRoute,
+  ApiBrainStatusRoute: ApiBrainStatusRoute,
+  ApiChatMailRoute: ApiChatMailRoute,
+  ApiChatTitleRoute: ApiChatTitleRoute,
+  ApiDesktopAgentRoute: ApiDesktopAgentRoute,
+  ApiGenerateImageRoute: ApiGenerateImageRoute,
+  ApiGenerateVideoRoute: ApiGenerateVideoRoute,
+  ApiJarvisChatRoute: ApiJarvisChatRoute,
+  ApiLiveTokenRoute: ApiLiveTokenRoute,
+  ApiMaxRoute: ApiMaxRoute,
+  ApiMaxWorkspaceRoute: ApiMaxWorkspaceRoute,
+  ApiMeetingsRoute: ApiMeetingsRoute,
+  ApiMemoryExtractRoute: ApiMemoryExtractRoute,
+  ApiOperatorRoute: ApiOperatorRoute,
+  ApiSkyBrainRoute: ApiSkyBrainRoute,
+  ApiSkyCloudRoute: ApiSkyCloudRoute,
+  ApiSttRoute: ApiSttRoute,
+  ApiTtsRoute: ApiTtsRoute,
+  ApiUsageRoute: ApiUsageRoute,
+  ApiYtFirstRoute: ApiYtFirstRoute,
+  AppsAppIdRoute: AppsAppIdRoute,
+  SkycloudBarRoute: SkycloudBarRoute,
+  ApiMcpAgentRoute: ApiMcpAgentRoute,
+  ApiMcpCallbackRoute: ApiMcpCallbackRoute,
+  ApiMcpConnectRoute: ApiMcpConnectRoute,
+  ApiMcpDisconnectRoute: ApiMcpDisconnectRoute,
+  ApiMcpListRoute: ApiMcpListRoute,
+  ApiMcpRunRoute: ApiMcpRunRoute,
+  ApiPublicAppPhotoRoute: ApiPublicAppPhotoRoute,
+  ApiPublicErrorReportRoute: ApiPublicErrorReportRoute,
+  ApiPublicImgRoute: ApiPublicImgRoute,
+  ApiPublicInngestRoute: ApiPublicInngestRoute,
+  MaxShareShareIdRoute: MaxShareShareIdRoute,
+  ApiOauthGoogleCallbackRoute: ApiOauthGoogleCallbackRoute,
+  ApiPublicCronBugScanRoute: ApiPublicCronBugScanRoute,
+  ApiPublicCronMaxTasksRoute: ApiPublicCronMaxTasksRoute,
+  ApiPublicCronOperatorRoutinesRoute: ApiPublicCronOperatorRoutinesRoute,
+  ApiPublicCronOperatorWatchesRoute: ApiPublicCronOperatorWatchesRoute,
+  ApiPublicMeetingbaasWebhookRoute: ApiPublicMeetingbaasWebhookRoute,
+  ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
+  ApiOauthGoogleReturnStateRoute: ApiOauthGoogleReturnStateRoute,
+  ApiPublicAppsAppIdManifestDotwebmanifestRoute:
+    ApiPublicAppsAppIdManifestDotwebmanifestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
