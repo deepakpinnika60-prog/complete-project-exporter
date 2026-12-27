@@ -71,4 +71,4 @@ use the editor.
 
 - AURA/MAX use normal accounts, not the retired shared-password gate; retain server bearer checks.
 
-- MAX personal settings (agent name, chat colour, alerts, reactions, likes) live in one owner-scoped `prefs` workspace record, saved one write at a time — keeps them on every device without a new table or duplicate rows.
+- MAX personal settings live in one owner-scoped `prefs` workspace record, written one save at a time — no new table, no duplicate rows.
