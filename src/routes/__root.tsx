@@ -129,6 +129,8 @@ function RootComponent() {
     import("@/lib/errorAlert").then((m) => m.installErrorAlerts());
     // Phone app: a tap on a "MAX finished" notification opens that task.
     import("@/lib/maxPush").then((m) => m.listenForPushTaps()).catch(() => {});
+    // Phone app: finish Google sign-in when the phone's browser sends the person back.
+    import("@/lib/appSignIn").then((m) => m.listenForAppReturn()).catch(() => {});
   }, []);
 
   // AURA Desktop app opens the site with ?auraPair=CODE — pair automatically, no manual steps.

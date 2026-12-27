@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), listUsers: vi.fn(), createUser: vi.fn(), updateUserById: vi.fn() }));
+const mocks = vi.hoisted(() => ({ missing: vi.fn(), rejected: vi.fn(), rpc: vi.fn(), listUsers: vi.fn(), createUser: vi.fn(), updateUserById: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => options }));
 vi.mock("../integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc: mocks.rpc, auth: { admin: { listUsers: mocks.listUsers, createUser: mocks.createUser, updateUserById: mocks.updateUserById } } } }));
+vi.mock("../lib/vault.server", () => ({ refreshVaultForMissingKey: mocks.missing, refreshVaultAfterRejection: mocks.rejected }));
 import { Route } from "../routes/api/auth-otp";
 
 const post = (body: unknown) => (Route as unknown as { server: { handlers: { POST: (i: { request: Request }) => Promise<Response> } } }).server.handlers.POST({ request: new Request("http://localhost/api/auth-otp", { method: "POST", body: JSON.stringify(body) }) });
@@ -78,5 +79,27 @@ describe("e-mailed codes: limits, expiry, replay and safe errors", () => {
     const res = await post({ action: "signup", email: "a@b.co", password: "secret1", code: "123456", ticket: TICKET });
     expect(res.status).toBe(400);
     expect(await res.text()).not.toContain("duplicate key");
+  });
+  it("asks the vault again when the mail key is missing or was replaced, then sends", async () => {
+    mocks.rpc.mockResolvedValue({ data: true, error: null });
+    vi.stubEnv("RESEND_API_KEY", "");
+    mocks.missing.mockImplementation(async () => { vi.stubEnv("RESEND_API_KEY", "re_from_vault"); return true; });
+    expect((await post({ action: "signup-send", email: "a@b.co" })).status).toBe(200);
+    expect(mocks.missing).toHaveBeenCalledWith("RESEND_API_KEY");
+    expect(new Headers((fetcher.mock.calls[0]?.[1] as RequestInit).headers).get("Authorization")).toBe("Bearer re_from_vault");
+
+    fetcher.mockReset();
+    fetcher.mockResolvedValueOnce(new Response("{}", { status: 401 })).mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    mocks.rejected.mockImplementation(async () => { vi.stubEnv("RESEND_API_KEY", "re_new"); return true; });
+    expect((await post({ action: "signup-send", email: "a@b.co" })).status).toBe(200);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(new Headers((fetcher.mock.calls[1]?.[1] as RequestInit).headers).get("Authorization")).toBe("Bearer re_new");
+  });
+  it("says the code could not be sent when no mail key can be found", async () => {
+    mocks.rpc.mockResolvedValue({ data: true, error: null });
+    vi.stubEnv("RESEND_API_KEY", "");
+    mocks.missing.mockResolvedValue(false);
+    expect((await post({ action: "signup-send", email: "a@b.co" })).status).toBe(502);
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });

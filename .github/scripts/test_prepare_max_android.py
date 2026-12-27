@@ -24,7 +24,11 @@ class MaxAndroidTest(unittest.TestCase):
             self.assertIn('applicationId "com.neuron.max"', (app / "build.gradle").read_text())
             strings = ET.parse(app / "src/main/res/values/strings.xml")
             self.assertEqual(strings.find("./string[@name='app_name']").text, "MAX")
+            # Google sign-in returns into MAX through MAX's own link, never AURA's.
+            self.assertEqual(strings.find("./string[@name='custom_url_scheme']").text, "com.neuron.max")
             manifest = ET.parse(app / "src/main/AndroidManifest.xml")
+            returns = [d.get(module.ANDROID + "scheme") for d in manifest.findall("./application/activity/intent-filter/data")]
+            self.assertEqual(returns, ["@string/custom_url_scheme"])
             permissions = {node.get(module.ANDROID + "name") for node in manifest.findall("uses-permission")}
             self.assertNotIn("android.permission.READ_CONTACTS", permissions)
             self.assertNotIn("android.permission.CALL_PHONE", permissions)

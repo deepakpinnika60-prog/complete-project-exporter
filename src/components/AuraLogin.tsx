@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
+import { inPhoneApp, startAppGoogleSignIn, startGoogleSignIn } from "@/lib/appSignIn";
 import { AuraLogo, AuraWordmark } from "@/components/AuraMark";
 import { ArrowRight, Eye, EyeOff, Lock, Mail, ShieldCheck, User, UserPlus } from "lucide-react";
 
@@ -47,16 +47,9 @@ export function AuraLogin({ initialMode = "signin" }: { initialMode?: "signin" |
     resetTransientState();
     setLoading(true);
     try {
-      const host = window.location.hostname;
-      const onLovableHost = host.endsWith(".lovable.app") || host.endsWith(".lovableproject.com") || host === "localhost";
-      if (onLovableHost) {
-        const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-        if (result.error) throw result.error;
-      } else {
-        // Custom domain (auramax.space via Cloudflare) is not on the managed broker's list — go straight to the backend.
-        const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
-        if (error) throw error;
-      }
+      // Google does not allow sign-in inside an app's own window: the phone app hands over to the phone's browser.
+      if (inPhoneApp()) await startAppGoogleSignIn();
+      else await startGoogleSignIn(window.location.origin);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Google sign-in failed. Try again.");
     } finally {

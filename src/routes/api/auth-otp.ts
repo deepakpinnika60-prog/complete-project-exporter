@@ -6,16 +6,29 @@ import { createFileRoute } from "@tanstack/react-router";
  * so wrong tries are counted and a used code cannot be replayed.
  */
 async function sendCode(email: string, code: string, kind: "signup" | "reset") {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) return false;
+  let key = process.env["RESEND_API_KEY"];
+  if (!key) {
+    // The key lives in the owner's vault: ask it again before giving up.
+    const { refreshVaultForMissingKey } = await import("@/lib/vault.server");
+    await refreshVaultForMissingKey("RESEND_API_KEY");
+    key = process.env["RESEND_API_KEY"];
+    if (!key) { console.warn("[aura] mail key missing"); return false; }
+  }
   const heading = kind === "signup" ? "Confirm your email" : "Reset your password";
   const line = kind === "signup" ? "Use this code to finish creating your AURA account." : "Use this code to reset your AURA password.";
   const html = `<div style="font-family:Georgia,serif;max-width:480px;margin:0 auto;padding:32px;background:#ffffff;color:#1c1c1e"><p style="letter-spacing:4px;font-size:12px;color:#b87333;margin:0">AURA</p><h1 style="font-size:24px;margin:12px 0">${heading}</h1><p style="font-family:Arial,sans-serif;font-size:15px;color:#444">${line}</p><p style="font-size:34px;letter-spacing:10px;font-weight:bold;margin:24px 0">${code}</p><p style="font-family:Arial,sans-serif;font-size:13px;color:#777">The code expires in 10 minutes. If you didn't ask for it, ignore this email.</p></div>`;
-  const res = await fetch("https://api.resend.com/emails", {
+  const post = (k: string) => fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${k}` },
     body: JSON.stringify({ from: "AURA <auth@auramax.space>", to: [email], subject: `${code} is your AURA code`, html, text: `${heading}\n\n${line}\n\nCode: ${code}\n\nExpires in 10 minutes.` }),
   });
+  let res = await post(key);
+  if (res.status === 401 || res.status === 403) {
+    // The key was replaced in the vault: load the new one and try once more.
+    const { refreshVaultAfterRejection } = await import("@/lib/vault.server");
+    const fresh = (await refreshVaultAfterRejection()) ? process.env["RESEND_API_KEY"] : undefined;
+    if (fresh && fresh !== key) res = await post(fresh);
+  }
   if (!res.ok) console.warn("[aura] resend failed", res.status, await res.text());
   return res.ok;
 }

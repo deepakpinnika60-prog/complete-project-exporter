@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccessRouteImport } from './routes/access'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AppSigninRouteImport } from './routes/app-signin'
 import { Route as AppsRouteImport } from './routes/apps'
 import { Route as DesktopRouteImport } from './routes/desktop'
 import { Route as DocsRouteImport } from './routes/docs'
@@ -23,6 +24,7 @@ import { Route as SkycloudRouteImport } from './routes/skycloud'
 import { Route as ApiAiHealthRouteImport } from './routes/api/ai-health'
 import { Route as ApiAppAiRouteImport } from './routes/api/app-ai'
 import { Route as ApiAppDataRouteImport } from './routes/api/app-data'
+import { Route as ApiAppHandoffRouteImport } from './routes/api/app-handoff'
 import { Route as ApiAuthOtpRouteImport } from './routes/api/auth-otp'
 import { Route as ApiBrainStatusRouteImport } from './routes/api/brain-status'
 import { Route as ApiChatMailRouteImport } from './routes/api/chat-mail'
@@ -81,6 +83,11 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppSigninRoute = AppSigninRouteImport.update({
+  id: '/app-signin',
+  path: '/app-signin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppsRoute = AppsRouteImport.update({
   id: '/apps',
   path: '/apps',
@@ -134,6 +141,11 @@ const ApiAppAiRoute = ApiAppAiRouteImport.update({
 const ApiAppDataRoute = ApiAppDataRouteImport.update({
   id: '/api/app-data',
   path: '/api/app-data',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppHandoffRoute = ApiAppHandoffRouteImport.update({
+  id: '/api/app-handoff',
+  path: '/api/app-handoff',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthOtpRoute = ApiAuthOtpRouteImport.update({
@@ -357,6 +369,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/access': typeof AccessRoute
   '/admin': typeof AdminRoute
+  '/app-signin': typeof AppSigninRoute
   '/apps': typeof AppsRoute
   '/desktop': typeof DesktopRoute
   '/docs': typeof DocsRoute
@@ -368,6 +381,7 @@ export interface FileRoutesByFullPath {
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/app-ai': typeof ApiAppAiRoute
   '/api/app-data': typeof ApiAppDataRoute
+  '/api/app-handoff': typeof ApiAppHandoffRoute
   '/api/auth-otp': typeof ApiAuthOtpRoute
   '/api/brain-status': typeof ApiBrainStatusRoute
   '/api/chat-mail': typeof ApiChatMailRoute
@@ -415,6 +429,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/access': typeof AccessRoute
   '/admin': typeof AdminRoute
+  '/app-signin': typeof AppSigninRoute
   '/apps': typeof AppsRoute
   '/desktop': typeof DesktopRoute
   '/docs': typeof DocsRoute
@@ -426,6 +441,7 @@ export interface FileRoutesByTo {
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/app-ai': typeof ApiAppAiRoute
   '/api/app-data': typeof ApiAppDataRoute
+  '/api/app-handoff': typeof ApiAppHandoffRoute
   '/api/auth-otp': typeof ApiAuthOtpRoute
   '/api/brain-status': typeof ApiBrainStatusRoute
   '/api/chat-mail': typeof ApiChatMailRoute
@@ -474,6 +490,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/access': typeof AccessRoute
   '/admin': typeof AdminRoute
+  '/app-signin': typeof AppSigninRoute
   '/apps': typeof AppsRoute
   '/desktop': typeof DesktopRoute
   '/docs': typeof DocsRoute
@@ -485,6 +502,7 @@ export interface FileRoutesById {
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/app-ai': typeof ApiAppAiRoute
   '/api/app-data': typeof ApiAppDataRoute
+  '/api/app-handoff': typeof ApiAppHandoffRoute
   '/api/auth-otp': typeof ApiAuthOtpRoute
   '/api/brain-status': typeof ApiBrainStatusRoute
   '/api/chat-mail': typeof ApiChatMailRoute
@@ -534,6 +552,7 @@ export interface FileRouteTypes {
     | '/'
     | '/access'
     | '/admin'
+    | '/app-signin'
     | '/apps'
     | '/desktop'
     | '/docs'
@@ -545,6 +564,7 @@ export interface FileRouteTypes {
     | '/api/ai-health'
     | '/api/app-ai'
     | '/api/app-data'
+    | '/api/app-handoff'
     | '/api/auth-otp'
     | '/api/brain-status'
     | '/api/chat-mail'
@@ -592,6 +612,7 @@ export interface FileRouteTypes {
     | '/'
     | '/access'
     | '/admin'
+    | '/app-signin'
     | '/apps'
     | '/desktop'
     | '/docs'
@@ -603,6 +624,7 @@ export interface FileRouteTypes {
     | '/api/ai-health'
     | '/api/app-ai'
     | '/api/app-data'
+    | '/api/app-handoff'
     | '/api/auth-otp'
     | '/api/brain-status'
     | '/api/chat-mail'
@@ -650,6 +672,7 @@ export interface FileRouteTypes {
     | '/'
     | '/access'
     | '/admin'
+    | '/app-signin'
     | '/apps'
     | '/desktop'
     | '/docs'
@@ -661,6 +684,7 @@ export interface FileRouteTypes {
     | '/api/ai-health'
     | '/api/app-ai'
     | '/api/app-data'
+    | '/api/app-handoff'
     | '/api/auth-otp'
     | '/api/brain-status'
     | '/api/chat-mail'
@@ -709,6 +733,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccessRoute: typeof AccessRoute
   AdminRoute: typeof AdminRoute
+  AppSigninRoute: typeof AppSigninRoute
   AppsRoute: typeof AppsRoute
   DesktopRoute: typeof DesktopRoute
   DocsRoute: typeof DocsRoute
@@ -720,6 +745,7 @@ export interface RootRouteChildren {
   ApiAiHealthRoute: typeof ApiAiHealthRoute
   ApiAppAiRoute: typeof ApiAppAiRoute
   ApiAppDataRoute: typeof ApiAppDataRoute
+  ApiAppHandoffRoute: typeof ApiAppHandoffRoute
   ApiAuthOtpRoute: typeof ApiAuthOtpRoute
   ApiBrainStatusRoute: typeof ApiBrainStatusRoute
   ApiChatMailRoute: typeof ApiChatMailRoute
@@ -785,6 +811,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app-signin': {
+      id: '/app-signin'
+      path: '/app-signin'
+      fullPath: '/app-signin'
+      preLoaderRoute: typeof AppSigninRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps': {
@@ -862,6 +895,13 @@ declare module '@tanstack/react-router' {
       path: '/api/app-data'
       fullPath: '/api/app-data'
       preLoaderRoute: typeof ApiAppDataRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app-handoff': {
+      id: '/api/app-handoff'
+      path: '/api/app-handoff'
+      fullPath: '/api/app-handoff'
+      preLoaderRoute: typeof ApiAppHandoffRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth-otp': {
@@ -1165,6 +1205,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccessRoute: AccessRoute,
   AdminRoute: AdminRoute,
+  AppSigninRoute: AppSigninRoute,
   AppsRoute: AppsRoute,
   DesktopRoute: DesktopRoute,
   DocsRoute: DocsRoute,
@@ -1176,6 +1217,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiHealthRoute: ApiAiHealthRoute,
   ApiAppAiRoute: ApiAppAiRoute,
   ApiAppDataRoute: ApiAppDataRoute,
+  ApiAppHandoffRoute: ApiAppHandoffRoute,
   ApiAuthOtpRoute: ApiAuthOtpRoute,
   ApiBrainStatusRoute: ApiBrainStatusRoute,
   ApiChatMailRoute: ApiChatMailRoute,

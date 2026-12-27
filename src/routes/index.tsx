@@ -28,6 +28,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AuraLogo, AuraWordmark } from "@/components/AuraMark";
 import { AuraLogin } from "@/components/AuraLogin";
+import { takeReturnPath } from "@/lib/appHandoff";
 import { AdminPage } from "./admin";
 import { IntelligentBlock, IntelligentPending, hasIntelligent, splitIntelligent } from "@/components/IntelligentUI";
 import { encodeWav } from "@/lib/wav";
@@ -569,6 +570,9 @@ function JarvisPage() {
       const recovering =
         typeof window !== "undefined" && sessionStorage.getItem("jarvis.recovery") === "1";
       if (session?.user && !recovering) {
+        // Came here from MAX to sign in: go back to MAX instead of staying on AURA.
+        const back = takeReturnPath();
+        if (back) { window.location.replace(back); return; }
         const email = session.user.email ?? "operator";
         const meta = session.user.user_metadata as { full_name?: string; name?: string; avatar_url?: string } | undefined;
         const fromEmail = (() => {

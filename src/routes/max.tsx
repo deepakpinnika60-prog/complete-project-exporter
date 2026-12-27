@@ -1,3 +1,4 @@
+import { rememberReturnPath } from "@/lib/appHandoff";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { maxScheduledTasks } from "@/lib/auraMaxFeed";
 import { z } from "zod";
@@ -1628,7 +1629,7 @@ function MaxPage() {
         <AuraMaxBrand size={120} />
         <h1>Welcome to MAX</h1>
         <p>Your personal AI agent for research, plans and work that moves forward.</p>
-        <Link to="/" className="mx-signin-button">
+        <Link to="/" className="mx-signin-button" onClick={() => rememberReturnPath("/max")}>
           Continue with your AURA account
         </Link>
         <small>One account. Your MAX tasks, kept privately.</small>
