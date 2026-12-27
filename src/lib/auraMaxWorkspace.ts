@@ -36,6 +36,16 @@ export const workspaceRecordSchema = z.discriminatedUnion("kind", [
       ),
   }),
   z.object({
+    kind: z.literal("prefs"),
+    agentName: z.string().trim().min(1).max(24),
+    theme: z.enum(["blue", "sky", "black", "sand", "periwinkle", "lilac", "pink", "peach"]),
+    notify: z.boolean(),
+    reactions: z
+      .record(z.string().max(60), z.string().max(8))
+      .refine((v) => Object.keys(v).length <= 300, "Too many reactions"),
+    likes: z.array(z.string().uuid()).max(300),
+  }),
+  z.object({
     kind: z.literal("link"),
     taskId: z.string().uuid(),
     conversationId: z.string().uuid().nullable(),
@@ -48,6 +58,35 @@ export type MaxConversation = Extract<WorkspaceRow, { kind: "conversation" }>;
 export type MaxObjective = Extract<WorkspaceRow, { kind: "goal" }>;
 export type MaxReminder = Extract<WorkspaceRow, { kind: "reminder" }>;
 export type MaxEmployeeSetup = Extract<WorkspaceRow, { kind: "employee" }>;
+export type MaxPrefs = Extract<WorkspaceRecord, { kind: "prefs" }>;
+export type MaxTheme = MaxPrefs["theme"];
+/** One row per account: the agent's name, chat colour, alerts, reactions and liked posts. */
+export const DEFAULT_MAX_PREFS: MaxPrefs = {
+  kind: "prefs",
+  agentName: "MAX",
+  theme: "blue",
+  notify: false,
+  reactions: {},
+  likes: [],
+};
+/** Tapping the same emoji again removes it; the oldest reactions drop off past the stored limit. */
+export function withReaction(prefs: MaxPrefs, key: string, emoji: string): MaxPrefs {
+  const reactions = { ...prefs.reactions };
+  if (reactions[key] === emoji) delete reactions[key];
+  else {
+    delete reactions[key];
+    reactions[key] = emoji;
+  }
+  const keys = Object.keys(reactions);
+  for (const old of keys.slice(0, Math.max(0, keys.length - 300))) delete reactions[old];
+  return { ...prefs, reactions };
+}
+export function withLike(prefs: MaxPrefs, taskId: string): MaxPrefs {
+  const likes = prefs.likes.includes(taskId)
+    ? prefs.likes.filter((id) => id !== taskId)
+    : [...prefs.likes, taskId].slice(-300);
+  return { ...prefs, likes };
+}
 export type MaxTaskLink = Extract<WorkspaceRow, { kind: "link" }>;
 export type MaxRule = { id: string; text: string; created_at: string };
 export type MaxWorkspaceData = { records: WorkspaceRow[]; rules: MaxRule[]; hasMore: boolean };

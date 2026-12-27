@@ -24,7 +24,7 @@ import {
   type WorkspaceRow,
   type MaxRule,
 } from "@/lib/auraMaxWorkspace";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   MessageSquare,
   MessageCircle,
@@ -96,6 +96,9 @@ import { DictationMic } from "@/components/DictationMic";
 import { AuraMaxConnectors } from "@/components/AuraMaxConnectors";
 import { AuraMaxBrowser } from "@/components/AuraMaxBrowser";
 import { AuraMaxBrand, MaxFeedIcon, MaxLibraryIcon } from "@/components/AuraMaxBrand";
+import { MaxInvite, MaxSettings, maxTheme } from "@/components/AuraMaxSettings";
+import { Camera, Image as ImageIcon, UserPlus } from "lucide-react";
+import { DEFAULT_MAX_PREFS, withLike, withReaction, type MaxPrefs } from "@/lib/auraMaxWorkspace";
 import { AuraMaxAppIcon } from "@/components/AuraMaxAppIcon";
 import { AuraMaxVoice } from "@/components/AuraMaxVoice";
 import { AuraMaxReminders } from "@/components/AuraMaxReminders";
@@ -474,6 +477,15 @@ function MaxPage() {
   const [conversationTitle, setConversationTitle] = useState("");
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [prefsLocal, setPrefsLocal] = useState<MaxPrefs | null>(null);
+  const prefsId = useRef<string | undefined>(undefined);
+  const prefsQueue = useRef<Promise<boolean>>(Promise.resolve(true));
+  const notifyRef = useRef(false);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
   const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null);
   useEffect(() => {
     const listener = (e: Event) => {
@@ -607,7 +619,7 @@ function MaxPage() {
         toast.success(`MAX finished: ${employeeLabel(t.goal).slice(0, 60)}`);
         // Phone alert when AURA is in the background (only if the user allowed notifications).
         try {
-          if (document.hidden && "Notification" in window && Notification.permission === "granted")
+          if (notifyRef.current && document.hidden && "Notification" in window && Notification.permission === "granted")
             new Notification("MAX finished your task", {
               body: employeeLabel(t.goal).slice(0, 120),
               tag: t.id,
@@ -650,6 +662,7 @@ function MaxPage() {
       .getSession()
       .then(({ data }) => {
         setSignedIn(!!data.session);
+        setEmail(data.session?.user.email ?? "");
         if (data.session) {
           void load();
           void loadWorkspace(true);
@@ -1011,16 +1024,49 @@ function MaxPage() {
                 onChange={(e) => attach(e.target.files)}
                 accept=".csv,.xlsx,.xls,.json,.txt,.md,.pdf,.docx,.pptx,.png,.jpg,.jpeg"
               />
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                disabled={uploading || files.length >= MAX_INPUTS}
-                aria-label="Attach files"
-                className="mx-composer-plus"
-              >
-                {uploading ? <Loader2 className="animate-spin" /> : <Plus strokeWidth={1.8} />}
-              </Button>
+              <input
+                ref={cameraRef}
+                type="file"
+                className="hidden"
+                accept="image/png,image/jpeg"
+                capture="environment"
+                onChange={(e) => attach(e.target.files)}
+              />
+              <input
+                ref={photoRef}
+                type="file"
+                multiple
+                className="hidden"
+                accept="image/png,image/jpeg"
+                onChange={(e) => attach(e.target.files)}
+              />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    disabled={uploading || files.length >= MAX_INPUTS}
+                    aria-label="Attach files"
+                    className="mx-composer-plus"
+                  >
+                    {uploading ? <Loader2 className="animate-spin" /> : <Plus strokeWidth={1.8} />}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" side="top" className="max-workspace mx-pop">
+                  <DropdownMenuItem onSelect={() => cameraRef.current?.click()}>
+                    <Camera size={18} />
+                    Take a photo
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => photoRef.current?.click()}>
+                    <ImageIcon size={18} />
+                    Photos
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
+                    <Paperclip size={18} />
+                    Add files
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </>
           )}
           <textarea
@@ -1202,6 +1248,84 @@ function MaxPage() {
       return false;
     }
   }
+  const prefsRow = records.find((r) => r.kind === "prefs");
+  if (prefsRow) prefsId.current = prefsRow.id;
+  const prefs: MaxPrefs =
+    prefsLocal ??
+    (prefsRow
+      ? {
+          kind: "prefs",
+          agentName: prefsRow.agentName,
+          theme: prefsRow.theme,
+          notify: prefsRow.notify,
+          reactions: prefsRow.reactions,
+          likes: prefsRow.likes,
+        }
+      : DEFAULT_MAX_PREFS);
+  const agentName = prefs.agentName;
+  const theme = maxTheme(prefs.theme);
+  // Saves run one after another so two quick taps never create two preference rows.
+  function savePrefs(next: MaxPrefs) {
+    setPrefsLocal(next);
+    const run = prefsQueue.current.then(async () => {
+      try {
+        const j = await workspace({
+          op: "save",
+          record: next,
+          ...(prefsId.current ? { id: prefsId.current } : {}),
+        });
+        if (!j.record) throw new Error("not saved");
+        prefsId.current = j.record.id;
+        setRecords((r) => [j.record!, ...r.filter((x) => x.kind !== "prefs")]);
+        return true;
+      } catch {
+        setPrefsLocal(null);
+        return false;
+      }
+    });
+    prefsQueue.current = run;
+    return run;
+  }
+  async function exportData() {
+    try {
+      const all: unknown[] = [];
+      for (let from = 0; ; from += 200) {
+        const { data, error } = await supabase
+          .from("max_tasks")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, from + 199);
+        if (error) throw error;
+        all.push(...(data ?? []));
+        if (!data || data.length < 200) break;
+      }
+      const saved: unknown[] = [];
+      const preferences: unknown[] = [];
+      for (let offset = 0; ; offset += 50) {
+        const j = await workspace({ op: "list", offset });
+        saved.push(...j.records);
+        preferences.push(...j.rules);
+        if (!j.hasMore) break;
+      }
+      const blob = new Blob(
+        [JSON.stringify({ exportedAt: new Date().toISOString(), tasks: all, workspace: saved, preferences }, null, 2)],
+        { type: "application/json" },
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `max-data-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      toast.success(`Downloaded ${all.length} tasks and ${saved.length} saved items.`);
+    } catch {
+      toast.error("Your data couldn't be downloaded. Nothing was changed. Try again.");
+    }
+  }
+  notifyRef.current = prefs.notify;
   const navigatePane = (value: string) => {
     setPane(value);
     setShowList(false);
@@ -1234,7 +1358,7 @@ function MaxPage() {
     <>
       <div className="mx-rail-scroll">
       <Link to="/max" search={{ tab: "chat" }} className="mx-rail-title" onClick={closeMenu}>
-        MAX
+        {agentName}
       </Link>
       <span className="mx-rail-caption">TABS</span>
       {navigation(false)}
@@ -1352,12 +1476,10 @@ function MaxPage() {
         <button
           type="button"
           className="mx-circle"
-          aria-label="MAX status and settings"
-          title={active.length ? `${active.length} tasks in progress` : "Ready when you are"}
+          aria-label="Settings"
           onClick={() => {
             setShowList(false);
-            setHubTab("activity");
-            setHub(true);
+            setSettingsOpen(true);
           }}
         >
           <Settings />
@@ -1406,7 +1528,11 @@ function MaxPage() {
       </div>
     );
   return (
-    <div className="max-workspace mx-app" data-pane={pane}>
+    <div
+      className="max-workspace mx-app"
+      data-pane={pane}
+      style={{ "--mx-user": theme.bubble, "--mx-user-ink": theme.ink } as CSSProperties}
+    >
       <AuraUpgradeModal
         open={upgrade !== null}
         initial="AURA Ultra"
@@ -1437,7 +1563,7 @@ function MaxPage() {
             }}
           >
             <AuraMaxBrand size={62} />
-            <span>MAX {active.length > 0 && <small>{active.length} working</small>}</span>
+            <span>{agentName} {active.length > 0 && <small>{active.length} working</small>}</span>
           </button>
           <div className="mx-header-actions">
             <Button
@@ -1472,6 +1598,14 @@ function MaxPage() {
                 <DropdownMenuItem onSelect={() => setInstallOpen(true)}>
                   <Download size={18} />
                   Install MAX
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setInviteOpen(true)}>
+                  <UserPlus size={18} />
+                  Invite friends
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setSettingsOpen(true)}>
+                  <Settings size={18} />
+                  Settings
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -1620,7 +1754,17 @@ function MaxPage() {
                   ) : visibleTasks.length ? (
                     <div className="mx-thread-list">
                       {[...visibleTasks].reverse().map((t) => (
-                        <MaxChatTurn key={t.id} task={t} onOpen={openTask} />
+                        <MaxChatTurn
+                          key={t.id}
+                          task={t}
+                          onOpen={openTask}
+                          reactions={prefs.reactions}
+                          onReact={(key, emoji) => void savePrefs(withReaction(prefs, key, emoji))}
+                          onReply={(text) => {
+                            setGoal(`Re: "${text.slice(0, 80)}" — `);
+                            inputRef.current?.focus();
+                          }}
+                        />
                       ))}
                     </div>
                   ) : (
@@ -1751,6 +1895,8 @@ function MaxPage() {
                     links={links}
                     loaded={signedIn === true && workspaceReady && !workspaceError && !loadError}
                     onGoals={() => setPane("goals")}
+                    likes={prefs.likes}
+                    onLike={(id) => void savePrefs(withLike(prefs, id))}
                     onOpen={openTask}
                     onBrief={() => pickIdea(IDEAS[3]?.g ?? "")}
                   />
@@ -1999,6 +2145,9 @@ function MaxPage() {
         onDelete={deleteRecord}
         onOpen={openTask}
         onStart={pickIdea}
+        name={agentName}
+        onRename={(name) => savePrefs({ ...prefs, agentName: name })}
+        onShare={() => setInviteOpen(true)}
         reminderPanel={<AuraMaxReminders reminders={records.filter((r): r is MaxReminder => r.kind === "reminder")} signedIn={signedIn === true} onSave={saveRecord} onDelete={deleteRecord} />}
         activity={
           <>
@@ -2018,6 +2167,28 @@ function MaxPage() {
         }
       />
       <AuraMaxVoice open={voiceOpen} signedIn={signedIn === true} onClose={() => setVoiceOpen(false)} onUse={(text) => { setPane("chat"); setGoal(text); inputRef.current?.focus(); }} />
+      <MaxSettings
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        prefs={prefs}
+        onPrefs={(patch) => savePrefs({ ...prefs, ...patch })}
+        ultra={ultra}
+        email={email}
+        scheduled={upcoming.length}
+        reminders={records.filter((r) => r.kind === "reminder" && r.status === "scheduled").length}
+        onUpgrade={() => setUpgrade("")}
+        onConnectors={() => openHub("apps")}
+        onBrowser={() => openBrowser()}
+        onReminders={() => openHub("upcoming")}
+        onInstall={() => setInstallOpen(true)}
+        onExport={exportData}
+        onSignOut={() => {
+          void supabase.auth.signOut().then(() => {
+            window.location.href = "/";
+          });
+        }}
+      />
+      <MaxInvite open={inviteOpen} onClose={() => setInviteOpen(false)} name={agentName} />
       <Dialog open={conversationDialog} onOpenChange={setConversationDialog}>
         <DialogContent className="max-workspace mx-dialog">
           <DialogTitle>Create a space</DialogTitle>

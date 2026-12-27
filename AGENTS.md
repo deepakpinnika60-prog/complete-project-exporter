@@ -70,3 +70,5 @@ use the editor.
 - MAX side chats/goals use owner-scoped tagged `memories` via `/api/max-workspace`; exclude metadata from model memory and queue linked tasks only after metadata saves. Keeps existing storage and engine safe.
 
 - AURA/MAX use normal accounts, not the retired shared-password gate; retain server bearer checks.
+
+- MAX personal settings (agent name, chat colour, alerts, reactions, likes) live in one owner-scoped `prefs` workspace record, saved one write at a time — keeps them on every device without a new table or duplicate rows.

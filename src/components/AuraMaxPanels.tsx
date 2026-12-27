@@ -19,6 +19,8 @@ import {
   Layers,
   List,
   Loader2,
+  Pencil,
+  Share,
   MessageCircle,
   Palette,
   Plug,
@@ -34,6 +36,7 @@ import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import { AuraMaxConnectors } from "./AuraMaxConnectors";
 import { AuraMaxBrand } from "./AuraMaxBrand";
+import { MaxBubble } from "./AuraMaxSettings";
 import { MaxSelfPanel } from "./MaxSelfPanel";
 import { ApprovalQueue } from "./MaxEmployees";
 import { splitHandoffs, employeeLabel } from "@/lib/maxEmployees";
@@ -156,7 +159,17 @@ const postAge = (iso: string) => {
   return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 };
 /** One task in the Feed, laid out as a post: what it is, a taste of the result, then Discuss. */
-export function MaxFeedPost({ task, onOpen }: { task: AuraMaxTask; onOpen: (id: string) => void }) {
+export function MaxFeedPost({
+  task,
+  onOpen,
+  liked,
+  onLike,
+}: {
+  task: AuraMaxTask;
+  onOpen: (id: string) => void;
+  liked?: boolean;
+  onLike?: (id: string) => void;
+}) {
   const live = isActive(task.status);
   const completed = task.plan.filter((s) => s.status === "done").length;
   const label = employeeLabel(task.goal);
@@ -195,6 +208,17 @@ export function MaxFeedPost({ task, onOpen }: { task: AuraMaxTask; onOpen: (id: 
             <MessageCircle size={18} strokeWidth={1.8} />
             Discuss
           </button>
+          {onLike && (
+            <button
+              type="button"
+              className={liked ? "mx-liked" : ""}
+              aria-label={`${liked ? "Unlike" : "Like"} ${label}`}
+              aria-pressed={!!liked}
+              onClick={() => onLike(task.id)}
+            >
+              <Heart size={18} strokeWidth={1.8} fill={liked ? "currentColor" : "none"} />
+            </button>
+          )}
           <small>
             {task.artifacts.length ? `${task.artifacts.length} files · ` : ""}
             {postAge(task.updated_at)}
@@ -213,7 +237,19 @@ const statusText = (task: AuraMaxTask) =>
         ? "Needs attention"
         : "Working on it";
 /** One exchange in the conversation: what you asked on the right, MAX's reply on the left. */
-export function MaxChatTurn({ task, onOpen }: { task: AuraMaxTask; onOpen: (id: string) => void }) {
+export function MaxChatTurn({
+  task,
+  onOpen,
+  reactions = {},
+  onReact,
+  onReply,
+}: {
+  task: AuraMaxTask;
+  onOpen: (id: string) => void;
+  reactions?: Record<string, string>;
+  onReact?: (key: string, emoji: string) => void;
+  onReply?: (text: string) => void;
+}) {
   const live = isActive(task.status);
   const completed = task.plan.filter((s) => s.status === "done").length;
   const label = employeeLabel(task.goal);
@@ -228,12 +264,24 @@ export function MaxChatTurn({ task, onOpen }: { task: AuraMaxTask; onOpen: (id: 
           minute: "2-digit",
         })}
       </time>
-      <div className="mx-bubble mx-bubble-user">{label}</div>
-      <button
-        type="button"
+      <MaxBubble
+        className="mx-bubble mx-bubble-user"
+        label={`Your message: ${label}`}
+        text={task.goal}
+        reaction={reactions[`${task.id}:u`]}
+        onReact={(emoji) => onReact?.(`${task.id}:u`, emoji)}
+        onReply={() => onReply?.(label)}
+      >
+        {label}
+      </MaxBubble>
+      <MaxBubble
         className="mx-bubble mx-bubble-agent mx-turn-reply"
-        aria-label={`Open task ${label}`}
-        onClick={() => onOpen(task.id)}
+        label={`Open task ${label}`}
+        text={task.result || preview || statusText(task)}
+        reaction={reactions[`${task.id}:a`]}
+        onReact={(emoji) => onReact?.(`${task.id}:a`, emoji)}
+        onReply={() => onReply?.(preview || label)}
+        onOpen={() => onOpen(task.id)}
       >
         <span className="mx-turn-status">
           {live ? (
@@ -256,7 +304,7 @@ export function MaxChatTurn({ task, onOpen }: { task: AuraMaxTask; onOpen: (id: 
           Open
           <ChevronRight size={16} />
         </span>
-      </button>
+      </MaxBubble>
     </div>
   );
 }
@@ -268,7 +316,11 @@ export function MaxFeed({
   links,
   onGoals,
   loaded,
+  likes,
+  onLike,
 }: {
+  likes?: string[];
+  onLike?: (id: string) => void;
   tasks: AuraMaxTask[];
   onOpen: (id: string) => void;
   onBrief: () => void;
@@ -320,7 +372,7 @@ export function MaxFeed({
             Working for you <span>{live.length}</span>
           </h2>
           {live.map((t) => (
-            <MaxFeedPost key={t.id} task={t} onOpen={onOpen} />
+            <MaxFeedPost key={t.id} task={t} onOpen={onOpen} liked={likes?.includes(t.id)} onLike={onLike} />
           ))}
         </section>
       )}
@@ -328,14 +380,14 @@ export function MaxFeed({
         <section className="mx-panel-section">
           <h2>Needs your attention</h2>
           {attention.map((t) => (
-            <MaxFeedPost key={t.id} task={t} onOpen={onOpen} />
+            <MaxFeedPost key={t.id} task={t} onOpen={onOpen} liked={likes?.includes(t.id)} onLike={onLike} />
           ))}
         </section>
       )}
       <section className="mx-panel-section">
         <h2>Fresh from MAX</h2>
         {done.length ? (
-          done.map((t) => <MaxFeedPost key={t.id} task={t} onOpen={onOpen} />)
+          done.map((t) => <MaxFeedPost key={t.id} task={t} onOpen={onOpen} liked={likes?.includes(t.id)} onLike={onLike} />)
         ) : (
           <MaxEmpty
             title={loaded ? "Your feed starts with your first task" : "Your saved feed needs an account"}
@@ -712,7 +764,13 @@ export function MaxStatusHub({
   onStart,
   activity,
   reminderPanel,
+  name = "MAX",
+  onRename,
+  onShare,
 }: {
+  name?: string;
+  onRename?: (name: string) => Promise<boolean>;
+  onShare?: () => void;
   open: boolean;
   onClose: () => void;
   tab: string;
@@ -730,8 +788,10 @@ export function MaxStatusHub({
   const [text, setText] = useState("");
   const [id, setId] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [draftName, setDraftName] = useState<string | null>(null);
   useEffect(() => {
     if (!open) {
+      setDraftName(null);
       setText("");
       setId(undefined);
     }
@@ -754,8 +814,43 @@ export function MaxStatusHub({
           Your activity, decisions and what MAX remembers. Always in your control.
         </DialogDescription>
         <div className="mx-hub-head">
+          {onShare && (
+            <button type="button" className="mx-circle mx-hub-share" aria-label="Invite friends" onClick={onShare}>
+              <Share />
+            </button>
+          )}
           <AuraMaxBrand size={96} />
-          <strong>MAX</strong>
+          {draftName === null ? (
+            <strong>
+              {name}
+              {onRename && (
+                <button type="button" aria-label="Edit name" onClick={() => setDraftName(name)}>
+                  <Pencil size={15} />
+                </button>
+              )}
+            </strong>
+          ) : (
+            <form
+              className="mx-hub-rename"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const next = draftName.trim();
+                if (!next) return;
+                if (next === name || (await onRename?.(next))) setDraftName(null);
+              }}
+            >
+              <input
+                autoFocus
+                aria-label="Agent name"
+                maxLength={24}
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+              />
+              <button type="submit" disabled={!draftName.trim()}>
+                Save
+              </button>
+            </form>
+          )}
           <span>
             <i>
               <Zap size={11} fill="currentColor" />

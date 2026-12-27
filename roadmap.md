@@ -201,3 +201,10 @@
 - [x] Windows self-test now opens a real cart page in Edge, reads it and presses one Remove.
 - [ ] Not run on a real Windows laptop or with a real voice session. Read Aura-selftest.txt from the release after the next build (the Edge cart checks are new and have never run).
 - [ ] Waits on the owner: publish, then install the new Aura-Setup.exe (app version 10).
+
+## MAX matches Muse features (27 Dec 2026)
+- [x] Settings screen (plan, devices, permissions, notifications, appearance, data, legal, log out)
+- [x] Wallet screen like Muse (owner asked: same as Muse)
+- [x] Message reactions + Reply / Copy / Select / Share
+- [x] Invite friends, rename agent, attach sheet, Feed likes
+- [ ] Still different from Muse: dark mode, Secure credentials store, Messaging channels, referral codes, Reset MAX, System files in Library, Soul/Memory cards (waits on owner asking)
