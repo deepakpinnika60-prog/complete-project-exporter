@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { MaxArtifact, MaxInput, MaxLog, MaxNote, MaxStep } from "./maxCore";
 
 export const MAX_WORKSPACE_PREFIX = "[MAX Workspace] ";
+/** The voices MAX can speak with on a call. */
+export const MAX_VOICE_IDS = ["Charon", "Puck", "Kore", "Aoede", "Leda", "Fenrir", "Orus", "Zephyr"] as const;
 export const MAX_RULE_PREFIX = "[MAX Rule] ";
 export const workspaceRecordSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("conversation"), title: z.string().trim().min(1).max(120) }),
@@ -57,6 +59,19 @@ export const workspaceRecordSchema = z.discriminatedUnion("kind", [
       .default({}),
     soul: z.string().max(3000).default(""),
     feedPrompt: z.string().max(400).default(""),
+    voice: z.enum(MAX_VOICE_IDS).default("Charon"),
+    liveAvatar: z.boolean().default(true),
+    callView: z.enum(["voice", "beside", "full"]).default("beside"),
+    voiceIntro: z.boolean().default(false),
+  }),
+  z.object({
+    kind: z.literal("call"),
+    conversationId: z.string().uuid().nullable(),
+    seconds: z.number().int().min(0).max(86400),
+    turns: z
+      .array(z.object({ who: z.enum(["you", "max"]), text: z.string().min(1).max(700) }))
+      .min(1)
+      .max(80),
   }),
   // The three kinds below are written by the server only (see SERVER_ONLY_KINDS).
   z.object({
@@ -83,6 +98,16 @@ export type MaxObjective = Extract<WorkspaceRow, { kind: "goal" }>;
 export type MaxReminder = Extract<WorkspaceRow, { kind: "reminder" }>;
 export type MaxEmployeeSetup = Extract<WorkspaceRow, { kind: "employee" }>;
 export type MaxPrefs = Extract<WorkspaceRecord, { kind: "prefs" }>;
+/** What was said on one voice call, kept in the chat as text. */
+export type MaxCall = Extract<WorkspaceRow, { kind: "call" }>;
+export type MaxCallTurn = MaxCall["turns"][number];
+/** Trims a call to what is stored: non-empty lines, each cut to size, the newest 80. */
+export function callTurns(turns: { who: "you" | "max"; text: string }[]): MaxCallTurn[] {
+  return turns
+    .map((t) => ({ who: t.who, text: t.text.trim().slice(0, 700) }))
+    .filter((t) => t.text)
+    .slice(-80);
+}
 /** A saved login or detail. `sealed` is ciphertext; only the server can open it, for its owner. */
 export type MaxSecret = Extract<WorkspaceRow, { kind: "secret" }>;
 /** Records a screen may never write directly: the server encrypts, issues or checks them. */
@@ -104,6 +129,10 @@ export const DEFAULT_MAX_PREFS: MaxPrefs = {
   appPerms: {},
   soul: "",
   feedPrompt: "",
+  voice: "Charon",
+  liveAvatar: true,
+  callView: "beside",
+  voiceIntro: false,
 };
 /** What the morning brief asks for until the owner rewrites it. */
 export const DEFAULT_FEED_PROMPT =

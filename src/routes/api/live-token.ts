@@ -11,6 +11,17 @@ import { liveCredentials, mintLiveToken, signLiveReceipt, verifyLiveReceipt, typ
 import { LIVE_RECOVERY } from "@/lib/auraLiveRecovery";
 import { buildMaxVoiceSetup } from "@/lib/auraMaxVoice";
 
+/** MAX speaks with the voice and name saved in the owner's settings; the browser cannot pick them per call. */
+async function maxVoiceChoice(user: NonNullable<Awaited<ReturnType<typeof getRequestUser>>>) {
+  try {
+    const { maxPrefsFor } = await import("@/lib/auraMaxPreferences.server");
+    const prefs = await maxPrefsFor(user.sb as never, user.userId);
+    return { voice: prefs.voice, name: prefs.agentName };
+  } catch {
+    return {};
+  }
+}
+
 /**
  * AURA Live (Gemini Live API).
  *
@@ -78,7 +89,7 @@ export const Route = createFileRoute("/api/live-token")({
           const claimed = await user.sb.rpc("claim_aura_live_recovery", { _session: existing.id, _revision: existing.reconnects });
           if (claimed.error || !claimed.data) return Response.json({ error: "LIVE_SESSION_EXPIRED", message: "This connection was already resumed or expired. Please start a new conversation." }, { status: 409 });
         }
-        const setup = sky ? buildSkySetup({ instruction: text, voiceName: liveVoiceFor(persona.id), drive }) : body.surface === "max" ? buildMaxVoiceSetup() : buildLiveSetup({ instruction: text, voiceName: liveVoiceFor(persona.id) });
+        const setup = sky ? buildSkySetup({ instruction: text, voiceName: liveVoiceFor(persona.id), drive }) : body.surface === "max" ? buildMaxVoiceSetup(await maxVoiceChoice(user)) : buildLiveSetup({ instruction: text, voiceName: liveVoiceFor(persona.id) });
         // Resumption handles belong to the original credential/project. A key switch starts a fresh provider session.
         const result = await mintLiveToken(credentials, (credentialSlot: string) => ({ ...setup, sessionResumption: handle && credentialSlot === receipt.slot ? { handle } : {} }), AbortSignal.any([request.signal, AbortSignal.timeout(LIVE_TIMING.setupMs)]));
         receipt = { ...receipt, failed: [...new Set([...receipt.failed, ...result.failed])], slot: result.slot ?? receipt.slot };

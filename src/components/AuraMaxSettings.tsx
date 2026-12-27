@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
+  AudioLines,
   Bell,
   Brush,
   Check,
@@ -36,6 +37,19 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Switch } from "@/components/ui/switch";
 import { AuraMaxBrand } from "@/components/AuraMaxBrand";
 import { shareUrl } from "@/lib/siteUrl";
+import { MAX_CALL_VIEWS } from "@/components/AuraMaxVoice";
+
+/** The voices on offer, with the character each one has. */
+const MAX_VOICES: [MaxPrefs["voice"], string][] = [
+  ["Charon", "Calm and informative"],
+  ["Puck", "Upbeat"],
+  ["Kore", "Firm and clear"],
+  ["Aoede", "Breezy"],
+  ["Leda", "Youthful"],
+  ["Fenrir", "Excitable"],
+  ["Orus", "Steady"],
+  ["Zephyr", "Bright"],
+];
 import type { MaxPrefs, MaxSecret, MaxTheme, WorkspaceRow } from "@/lib/auraMaxWorkspace";
 import {
   MaxChannels,
@@ -100,6 +114,7 @@ type Page =
   | "channels"
   | "notifications"
   | "appearance"
+  | "voice"
   | "referral"
   | "data"
   | "help"
@@ -115,6 +130,7 @@ const TITLES: Record<Page, string> = {
   permissions: "Permissions",
   notifications: "Notifications",
   appearance: "Appearance",
+  voice: "Voice and avatar",
   data: "Data controls",
   legal: "Legal info",
 };
@@ -290,6 +306,12 @@ export function MaxSettings({
                   onClick={() => setPage("notifications")}
                 />
                 <Row Icon={Brush} label="Appearance" onClick={() => setPage("appearance")} />
+                <Row
+                  Icon={AudioLines}
+                  label="Voice and avatar"
+                  note={prefs.voice}
+                  onClick={() => setPage("voice")}
+                />
                 <Row Icon={Globe} label="Browser" onClick={leave(onBrowser)} />
                 <Row
                   Icon={Clock}
@@ -475,6 +497,62 @@ export function MaxSettings({
                 {canNotify
                   ? `Be notified on this device when ${prefs.agentName} finishes a task while MAX is open in the background.`
                   : "This device's browser can't show notifications."}
+              </p>
+            </>
+          )}
+          {page === "voice" && (
+            <>
+              <span className="mx-set-caption">Voice</span>
+              <div className="mx-set-card" role="radiogroup" aria-label="Voice">
+                {MAX_VOICES.map(([voice, note]) => (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={prefs.voice === voice}
+                    className="mx-set-row mx-set-account"
+                    key={voice}
+                    onClick={() => void onPrefs({ voice })}
+                  >
+                    <span>
+                      {voice}
+                      <em>{note}</em>
+                    </span>
+                    {prefs.voice === voice && <Check size={20} />}
+                  </button>
+                ))}
+              </div>
+              <p className="mx-set-note">
+                {prefs.agentName} uses the new voice from your next call.
+              </p>
+              <span className="mx-set-caption">During a call</span>
+              <div className="mx-set-card">
+                <div className="mx-set-row">
+                  <span>Live avatar</span>
+                  <Switch
+                    aria-label="Live avatar"
+                    checked={prefs.liveAvatar}
+                    onCheckedChange={(on) => void onPrefs({ liveAvatar: on })}
+                  />
+                </div>
+              </div>
+              <div className="mx-set-card" role="radiogroup" aria-label="Call view">
+                {MAX_CALL_VIEWS.map(({ id, label }) => (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={prefs.callView === id}
+                    className="mx-set-row"
+                    key={id}
+                    onClick={() => void onPrefs({ callView: id })}
+                  >
+                    <span>{label}</span>
+                    {prefs.callView === id && <Check size={20} />}
+                  </button>
+                ))}
+              </div>
+              <p className="mx-set-note">
+                With Live avatar on, {prefs.agentName}'s face moves as it listens and talks. Tap
+                the phone at the top of the chat to start a call.
               </p>
             </>
           )}

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  Phone,
   Activity,
   ArrowRight,
   Brain,
@@ -57,6 +58,7 @@ import {
   MAX_UPLOAD_STEP,
   libraryFiles,
   type AuraMaxTask,
+  type MaxCall,
   type MaxObjective,
   type MaxRule,
   type MaxTaskLink,
@@ -317,6 +319,34 @@ export function MaxChatTurn({
           <ChevronRight size={16} />
         </span>
       </MaxBubble>
+    </div>
+  );
+}
+/** A finished voice call, shown in the chat as the words that were said. */
+export function MaxCallLog({ call, onDelete }: { call: MaxCall; onDelete?: (id: string) => void }) {
+  const minutes = Math.max(1, Math.round(call.seconds / 60));
+  return (
+    <div className="mx-call-log" role="group" aria-label="Voice call">
+      <p className="mx-chat-caption">
+        <Phone size={13} />
+        Voice call · {minutes} min ·{" "}
+        {new Date(call.created_at).toLocaleString("en-IN", {
+          day: "numeric",
+          month: "short",
+          hour: "numeric",
+          minute: "2-digit",
+        })}
+        {onDelete && (
+          <button type="button" aria-label="Delete this call from the chat" onClick={() => onDelete(call.id)}>
+            <Trash2 size={13} />
+          </button>
+        )}
+      </p>
+      {call.turns.map((turn, i) => (
+        <div key={i} className={`mx-bubble ${turn.who === "you" ? "mx-bubble-user" : "mx-bubble-agent"}`}>
+          <p>{turn.text}</p>
+        </div>
+      ))}
     </div>
   );
 }

@@ -1,4 +1,8 @@
 # Current completion tasks
+## MAX voice call like Muse (27 Dec, latest)
+- [x] Phone button: first-time setup screen, then calls start on the tap; floating call beside the chat, full screen or voice only; live avatar that listens, thinks and talks; MAX starts tasks during the call; goodbye hangs up; the words stay in the chat; voice and Live avatar in Settings; call continues across MAX tabs. Main chat now shows the newest message at the bottom.
+- [x] Simulated call checked end to end on phone and desktop; the real voice service accepted the new call setup. A real spoken call from the owner's account is not yet made.
+- [ ] Not built: lip-synced video avatar, hundreds of voices with preview, approvals by voice (kept on screen on purpose), Apple Watch.
 ## MAX remaining Muse items (27 Dec, latest)
 - [x] Secure credentials store (encrypted, owner-only show/copy/delete), Telegram messaging channel (link, unlink, send a task from the chat), invitation codes (own code, redeem once), editable Feed prompt, uploads in Library, goal ideas per category, avatar dance. Rules tested; screens checked in the test browser on phone with sample data.
 - [ ] Telegram messages reach this copy only when the bot's address points here: it currently points at auramax.space. Owner decides (connect that domain to this project, or repoint the bot).

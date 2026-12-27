@@ -3,6 +3,7 @@ import { maxScheduledTasks } from "@/lib/auraMaxFeed";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
+  MaxCallLog,
   MaxChatTurn,
   MaxFeed,
   MaxGoals,
@@ -12,6 +13,8 @@ import {
   MaxTaskCard,
 } from "@/components/AuraMaxPanels";
 import {
+  type MaxCall,
+  type AuraMaxTask,
   DEFAULT_FEED_PROMPT,
   type MaxSecret,
   conversationTasks,
@@ -434,7 +437,6 @@ function MaxPage() {
   const query = search.q ?? "";
   const fileType = search.type === "media" ? "media" : "files";
   const setPane = (tab: string) => {
-    setVoiceOpen(false);
     void navigate({ to: ".", search: (prev) => ({ ...prev, tab }) });
   };
   const setSel = (task: string | null) =>
@@ -750,7 +752,7 @@ function MaxPage() {
   }, [goal]);
 
   // Like a messaging app, the conversation opens at its newest message.
-  const turnCount = tasks.length;
+  const turnCount = tasks.length + records.filter((r) => r.kind === "call").length;
   useEffect(() => {
     if (pane !== "chat" || sel || !turnCount) return;
     const el = contentRef.current;
@@ -832,6 +834,29 @@ function MaxPage() {
       toast.error("Couldn’t reach MAX. Your message is still here — try again.");
     } finally {
       setSending(false);
+    }
+  }
+  /** A task MAX starts during a voice call. The sentence returned is what MAX is told, so it never claims a start that failed. */
+  async function startVoiceTask(g: string): Promise<string> {
+    if (signedIn !== true) return "The user is not signed in, so no task was started.";
+    if (g.length < MAX_GOAL_MIN) return "The task was too short. Ask the user for more detail.";
+    try {
+      const r = await api({ action: "create", goal: g, ...(conversationId ? { conversationId } : {}) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 409 && Array.isArray(j.needApps)) {
+        setNeed(j.needApps);
+        return "Not started: this task needs one of the user's apps connected first. Tell them to connect it on the screen, then ask again.";
+      }
+      if (r.status === 429 || r.status === 403) {
+        setUpgrade(j.error ?? "MAX's free tasks for today are used up.");
+        return `Not started: ${j.error ?? "the user's task limit is used up."}`;
+      }
+      if (!r.ok) return `Not started: ${j.error ?? "MAX could not start the task."}`;
+      setFresh(false);
+      await load();
+      return "started";
+    } catch {
+      return "Not started: MAX could not be reached. Ask the user to try again.";
     }
   }
   async function attach(list: FileList | null) {
@@ -1171,6 +1196,12 @@ function MaxPage() {
   const links = records.filter((r): r is MaxTaskLink => r.kind === "link");
   const visibleTasks =
     groupingError || !linksReady ? [] : conversationTasks(tasks, links, conversationId);
+  // Oldest first, newest at the bottom like any chat; voice calls sit between the tasks by when they happened.
+  const chatTimeline: (AuraMaxTask | MaxCall)[] = [
+    ...visibleTasks,
+    ...records.filter((r): r is MaxCall => r.kind === "call" && r.conversationId === conversationId),
+  ]
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
   const active = tasks.filter((t) => isActive(t.status));
   const finished = tasks.filter((t) => t.status === "done");
   const upcoming = maxScheduledTasks(tasks);
@@ -1420,10 +1451,7 @@ function MaxPage() {
           aria-current={pane === id ? "page" : undefined}
           aria-label={label}
           title={label}
-          onClick={() => {
-            setVoiceOpen(false);
-            setShowList(false);
-          }}
+          onClick={() => setShowList(false)}
         >
           <Icon size={bar ? 24 : 22} strokeWidth={1.8} />
           <span>{label}</span>
@@ -1839,12 +1867,14 @@ function MaxPage() {
                         conversations.
                       </p>
                     </div>
-                  ) : visibleTasks.length ? (
+                  ) : chatTimeline.length ? (
                     <div className="mx-thread-list">
-                      {[...visibleTasks].reverse().map((t) => (
+                      {chatTimeline.map((item) => "turns" in item ? (
+                        <MaxCallLog key={item.id} call={item} onDelete={(id) => void deleteRecord(id)} />
+                      ) : (
                         <MaxChatTurn
-                          key={t.id}
-                          task={t}
+                          key={item.id}
+                          task={item}
                           onOpen={openTask}
                           reactions={prefs.reactions}
                           onReact={(key, emoji) => void savePrefs(withReaction(prefs, key, emoji))}
@@ -2262,7 +2292,22 @@ function MaxPage() {
           </>
         }
       />
-      <AuraMaxVoice open={voiceOpen} signedIn={signedIn === true} onClose={() => setVoiceOpen(false)} onUse={(text) => { setPane("chat"); setGoal(text); inputRef.current?.focus(); }} />
+      <AuraMaxVoice
+        open={voiceOpen}
+        signedIn={signedIn === true}
+        onClose={() => setVoiceOpen(false)}
+        name={agentName}
+        view={prefs.callView}
+        onView={(callView) => void savePrefs({ ...prefs, callView })}
+        introSeen={prefs.voiceIntro}
+        onIntroSeen={() => void savePrefs({ ...prefs, voiceIntro: true })}
+        liveAvatar={prefs.liveAvatar}
+        avatarBg={maxAvatarBg(prefs.avatarBg)}
+        onStartTask={startVoiceTask}
+        onTranscript={(turns, seconds) =>
+          void saveRecord({ kind: "call", conversationId, seconds, turns })
+        }
+      />
       <MaxSettings
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
