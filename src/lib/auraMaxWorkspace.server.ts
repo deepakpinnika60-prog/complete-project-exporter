@@ -106,6 +106,39 @@ export async function workspaceRequest(user: RequestUser, raw: unknown): Promise
       hasMore: rows.length === 50,
     });
   }
+  if (body.op === "reset") {
+    // Reset MAX: the owner typed the confirmation. Only this account's MAX tasks, files and saved MAX items go.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const paths: string[] = [];
+    for (let batch = 0; batch < 500; batch++) {
+      const { data, error } = await supabaseAdmin
+        .from("max_tasks")
+        .select("id,artifacts,inputs")
+        .eq("user_id", user.userId)
+        .limit(100);
+      if (error) return fail();
+      if (!data?.length) break;
+      for (const row of data)
+        for (const file of [row.artifacts, row.inputs].flatMap((v) => (Array.isArray(v) ? v : []))) {
+          const path = file && typeof file === "object" && "path" in file ? file["path"] : null;
+          if (typeof path === "string" && path.startsWith(`${user.userId}/`)) paths.push(path);
+        }
+      const { error: removeError } = await supabaseAdmin
+        .from("max_tasks")
+        .delete()
+        .eq("user_id", user.userId)
+        .in("id", data.map((row) => row.id));
+      if (removeError) return fail();
+    }
+    for (let i = 0; i < paths.length; i += 100)
+      await supabaseAdmin.storage.from("max-artifacts").remove(paths.slice(i, i + 100));
+    const { error } = await supabaseAdmin
+      .from("memories")
+      .delete()
+      .eq("user_id", user.userId)
+      .or(`content.like.${MAX_WORKSPACE_PREFIX}%,content.like.${MAX_RULE_PREFIX}%`);
+    return error ? fail() : Response.json({ ok: true });
+  }
   if (body.op === "save" && body.record.kind === "link")
     return Response.json({ error: "Task links are created with their task." }, { status: 400 });
   let prior: WorkspaceRecord | null = null;

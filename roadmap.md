@@ -207,4 +207,7 @@
 - [x] Wallet screen like Muse (owner asked: same as Muse)
 - [x] Message reactions + Reply / Copy / Select / Share
 - [x] Invite friends, rename agent, attach sheet, Feed likes
-- [ ] Still different from Muse: dark mode, Secure credentials store, Messaging channels, referral codes, Reset MAX, System files in Library, Soul/Memory cards (waits on owner asking)
+- [x] Connectors rebuilt as Muse's list and flow (sheet before connecting, Connected tab, per-app permissions enforced on the server)
+- [x] Dark mode, avatar size and background, Secure credentials store / Messaging channels / referral / help pages, Always ask, Import memory, Reset MAX
+- [x] Profile: Computer, Scheduled tasks, Identity with SOUL.md and MEMORY.md; Library: Files / Media and System files
+- [ ] Still different from Muse (cannot be real in MAX, or not built): most listed connectors cannot actually connect (only Google apps, Notion, Asana, Airtable, GitHub, Canva, Stripe, Lovable can); saving passwords, WhatsApp channel, invite codes and tokens, wallet payments; avatar dances; Feed prompt and "Let's do it"; Goals options; uploads into System files; Allow level for changes

@@ -1,1 +1,3 @@
 - MAX personal settings live in one owner-scoped `prefs` workspace record, written one save at a time — no new table, no duplicate rows.
+- MAX connector permissions (`appPerms`, `askAlways` in the `prefs` record) are applied on the server in maxApps.server.ts via `appAllowed` — a screen setting alone would not stop a background task. Changes never get an "Allow": they always wait for approval.
+- The MAX connector list (auraMaxCatalog.ts) mirrors Muse's; an app MAX has no working link for carries `setup` and is never offered as a working connection.

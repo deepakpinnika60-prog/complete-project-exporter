@@ -21,10 +21,27 @@ async function connections(userId: string): Promise<Conn[]> {
   return ((data ?? []) as Conn[]).filter((c) => !publicApiPlugin(c.url) && readOnlyTools((c.tools ?? []) as McpTool[]).length > 0);
 }
 
+async function prefs(userId: string) {
+  const { DEFAULT_MAX_PREFS } = await import("@/lib/auraMaxWorkspace");
+  try {
+    const { maxPrefsFor } = await import("@/lib/auraMaxPreferences.server");
+    return await maxPrefsFor(await admin(), userId);
+  } catch { return DEFAULT_MAX_PREFS; }
+}
+
+/** The connected apps a background task may read: the owner's Permissions settings are applied here, on the server. */
+async function readable(userId: string) {
+  const { appAllowed } = await import("@/lib/auraMaxWorkspace");
+  const [p, list, google] = await Promise.all([prefs(userId), connections(userId).catch(() => []), googleConnected(userId)]);
+  return {
+    list: list.filter((c) => appAllowed(p, c.id, "read")),
+    google: google.filter((g) => appAllowed(p, `google:${g.id}`, "read")),
+  };
+}
+
 /** The user's connected apps MAX may read, with a short hint of what each can look up (for the planner). */
 export async function maxApps(userId: string): Promise<{ names: string[]; brief: string }> {
-  const list = await connections(userId).catch(() => []);
-  const google = await googleConnected(userId);
+  const { list, google } = await readable(userId);
   const brief = [...list.map((c) => {
     const t = readOnlyTools((c.tools ?? []) as McpTool[]).slice(0, 8).map((x) => x.title ?? x.name).join(", ");
     return `- ${c.name}: can read ${t}`;
@@ -71,10 +88,11 @@ async function llm(system: string, user: string) {
 
 /** Runs up to three chained read-only lookups in one connected app and returns the raw findings. */
 export async function runAppStep(userId: string, app: string, brief: string, goal: string): Promise<string> {
-  const g = (await googleConnected(userId)).find((x) => x.name.toLowerCase() === app.toLowerCase());
+  const allowed = await readable(userId);
+  const g = allowed.google.find((x) => x.name.toLowerCase() === app.toLowerCase());
   if (g) return runGoogleStep(userId, g, brief, goal);
-  const conn = (await connections(userId)).find((c) => c.name.toLowerCase() === app.toLowerCase());
-  if (!conn) throw new Error(`${app} isn't connected any more`);
+  const conn = allowed.list.find((c) => c.name.toLowerCase() === app.toLowerCase());
+  if (!conn) throw new Error(`${app} isn't connected, or reading it is turned off in Permissions`);
   const tools = readOnlyTools((conn.tools ?? []) as McpTool[]);
   const { openSecret, sealSecret, withSession, toolResultText } = await import("@/lib/mcpClient.server");
   const done: { tool: string; result: string }[] = [];
@@ -126,6 +144,9 @@ export async function proposeAppActions(userId: string, goal: string, result: st
   const apps = [...((data ?? []) as Conn[]).filter((c) => !publicApiPlugin(c.url))
     .map((c) => ({ c, tools: ((c.tools ?? []) as McpTool[]).filter((t) => t.readOnly !== true) })), ...google]
     .filter((a) => a.tools.length > 0);
+  const { appAllowed } = await import("@/lib/auraMaxWorkspace");
+  const p = await prefs(userId);
+  for (let i = apps.length - 1; i >= 0; i--) if (!appAllowed(p, apps[i]!.c.id, "write")) apps.splice(i, 1);
   if (!apps.length) return { actions: [], apps: 0 };
   const { parseActionPlan } = await import("@/lib/maxCore");
   const catalog = apps.map((a) => `APP "${a.c.name}":\n${pluginToolCatalog(a.tools)}`).join("\n\n").slice(0, 10000);

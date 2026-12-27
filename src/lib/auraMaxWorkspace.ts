@@ -44,6 +44,18 @@ export const workspaceRecordSchema = z.discriminatedUnion("kind", [
       .record(z.string().max(60), z.string().max(8))
       .refine((v) => Object.keys(v).length <= 300, "Too many reactions"),
     likes: z.array(z.string().uuid()).max(300),
+    mode: z.enum(["system", "light", "dark"]).default("system"),
+    avatarSize: z.enum(["small", "medium", "large"]).default("medium"),
+    avatarBg: z.enum(["none", "blue", "mint", "peach", "lilac", "sand"]).default("none"),
+    askAlways: z.boolean().default(false),
+    appPerms: z
+      .record(
+        z.string().max(80),
+        z.object({ read: z.enum(["allow", "deny"]), write: z.enum(["ask", "deny"]) }),
+      )
+      .refine((v) => Object.keys(v).length <= 100, "Too many app permissions")
+      .default({}),
+    soul: z.string().max(3000).default(""),
   }),
   z.object({
     kind: z.literal("link"),
@@ -68,7 +80,33 @@ export const DEFAULT_MAX_PREFS: MaxPrefs = {
   notify: false,
   reactions: {},
   likes: [],
+  mode: "system",
+  avatarSize: "medium",
+  avatarBg: "none",
+  askAlways: false,
+  appPerms: {},
+  soul: "",
 };
+export type MaxAppPerm = MaxPrefs["appPerms"][string];
+export const DEFAULT_APP_PERM: MaxAppPerm = { read: "allow", write: "ask" };
+/** What a task may do in one connected app. "Always ask" stops background tasks reading any app;
+ * a change is never made without the owner's approval, so the only stricter choice is to block it. */
+export function appAllowed(
+  prefs: Pick<MaxPrefs, "askAlways" | "appPerms">,
+  key: string,
+  kind: "read" | "write",
+): boolean {
+  const perm = prefs.appPerms[key] ?? DEFAULT_APP_PERM;
+  return kind === "read" ? !prefs.askAlways && perm.read !== "deny" : perm.write !== "deny";
+}
+/** The persona MAX follows until the owner rewrites it. */
+export const DEFAULT_MAX_SOUL = [
+  "Be genuinely helpful, not performatively helpful. Skip the filler and get to the work.",
+  "Have opinions. When one option is clearly better, say so and say why.",
+  "Be resourceful before asking. Read, search and check first; ask only what only the owner knows.",
+  "Earn trust through accuracy. Give sources, say what was not checked, never invent a fact.",
+  "Respect the owner's accounts. Read freely, and ask before sending, creating or changing anything.",
+].join("\n");
 /** Tapping the same emoji again removes it; the oldest reactions drop off past the stored limit. */
 export function withReaction(prefs: MaxPrefs, key: string, emoji: string): MaxPrefs {
   const reactions = { ...prefs.reactions };
@@ -119,6 +157,7 @@ export const workspaceBodySchema = z.discriminatedUnion("op", [
     record: workspaceRecordSchema,
   }),
   z.object({ op: z.literal("delete"), id: z.string().uuid() }),
+  z.object({ op: z.literal("reset"), confirm: z.literal("RESET") }),
   z.object({
     op: z.literal("rule"),
     id: z.string().uuid().optional(),
@@ -188,8 +227,12 @@ export function libraryFiles(tasks: AuraMaxTask[], query: string, type: string) 
         : /spreadsheet|csv|excel/.test(file.mime) || /\.(xlsx?|csv)$/i.test(file.name)
           ? "data"
           : "documents";
+      const media = category === "images" || file.mime.startsWith("video/");
       if (
-        (type === "all" || type === category) &&
+        (type === "all" ||
+          type === category ||
+          (type === "media" && media) ||
+          (type === "files" && !media)) &&
         `${file.name} ${task.goal}`.toLowerCase().includes(query.toLowerCase())
       )
         entries.push({ task, file });

@@ -96,9 +96,15 @@ import { DictationMic } from "@/components/DictationMic";
 import { AuraMaxConnectors } from "@/components/AuraMaxConnectors";
 import { AuraMaxBrowser } from "@/components/AuraMaxBrowser";
 import { AuraMaxBrand, MaxFeedIcon, MaxLibraryIcon } from "@/components/AuraMaxBrand";
-import { MaxInvite, MaxSettings, maxTheme } from "@/components/AuraMaxSettings";
+import {
+  MAX_AVATAR_PX,
+  MaxInvite,
+  MaxSettings,
+  maxAvatarBg,
+  maxTheme,
+} from "@/components/AuraMaxSettings";
 import { Camera, Image as ImageIcon, UserPlus } from "lucide-react";
-import { DEFAULT_MAX_PREFS, withLike, withReaction, type MaxPrefs } from "@/lib/auraMaxWorkspace";
+import { DEFAULT_MAX_PREFS, DEFAULT_MAX_SOUL, withLike, withReaction, type MaxPrefs } from "@/lib/auraMaxWorkspace";
 import { AuraMaxAppIcon } from "@/components/AuraMaxAppIcon";
 import { AuraMaxVoice } from "@/components/AuraMaxVoice";
 import { AuraMaxReminders } from "@/components/AuraMaxReminders";
@@ -424,9 +430,7 @@ function MaxPage() {
     ? (search.detail ?? "simple")
     : "simple";
   const query = search.q ?? "";
-  const fileType = ["all", "documents", "data", "images"].includes(search.type ?? "")
-    ? (search.type ?? "all")
-    : "all";
+  const fileType = search.type === "media" ? "media" : "files";
   const setPane = (tab: string) => {
     setVoiceOpen(false);
     void navigate({ to: ".", search: (prev) => ({ ...prev, tab }) });
@@ -1253,16 +1257,26 @@ function MaxPage() {
   const prefs: MaxPrefs =
     prefsLocal ??
     (prefsRow
-      ? {
-          kind: "prefs",
-          agentName: prefsRow.agentName,
-          theme: prefsRow.theme,
-          notify: prefsRow.notify,
-          reactions: prefsRow.reactions,
-          likes: prefsRow.likes,
-        }
+      ? (({ id: _id, created_at: _at, ...saved }) => saved)(prefsRow)
       : DEFAULT_MAX_PREFS);
   const agentName = prefs.agentName;
+  // Light, dark or the device's own setting. The class sits on <html> so MAX's popups follow it too,
+  // and it is removed on leaving MAX so AURA keeps its own look.
+  const mode = prefs.mode;
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () =>
+      document.documentElement.classList.toggle(
+        "mx-dark",
+        mode === "dark" || (mode === "system" && media.matches),
+      );
+    apply();
+    media.addEventListener("change", apply);
+    return () => {
+      media.removeEventListener("change", apply);
+      document.documentElement.classList.remove("mx-dark");
+    };
+  }, [mode]);
   const theme = maxTheme(prefs.theme);
   // Saves run one after another so two quick taps never create two preference rows.
   function savePrefs(next: MaxPrefs) {
@@ -1325,6 +1339,68 @@ function MaxPage() {
       toast.error("Your data couldn't be downloaded. Nothing was changed. Try again.");
     }
   }
+  /** Each pasted line becomes one remembered preference; duplicates and empty lines are skipped. */
+  async function importMemory(text: string) {
+    const lines = [
+      ...new Set(
+        text
+          .split("\n")
+          .map((l) => l.replace(/^[\s\-*•\d.)]+/, "").trim().slice(0, 1000))
+          .filter((l) => l.length > 2 && !rules.some((r) => r.text === l)),
+      ),
+    ].slice(0, 20);
+    if (!lines.length) {
+      toast.info("Nothing new to import.");
+      return 0;
+    }
+    let saved = 0;
+    for (const line of lines) if (await saveRule(line)) saved++;
+    if (saved < lines.length) toast.error("Some lines couldn't be saved. Try again.");
+    return saved;
+  }
+  async function resetMax() {
+    try {
+      await workspace({ op: "reset", confirm: "RESET" });
+      window.location.href = "/max";
+      return true;
+    } catch {
+      toast.error("MAX couldn't be reset. Try again.");
+      return false;
+    }
+  }
+  const textFile = (folder: string, name: string, text: string) => ({
+    folder,
+    name,
+    text,
+    size: new Blob([text]).size,
+    date: prefsRow?.created_at ?? "",
+  });
+  const systemFiles = [
+    textFile("memory", "SOUL.md", `# SOUL.md\n\n${prefs.soul.trim() || DEFAULT_MAX_SOUL}\n`),
+    textFile(
+      "memory",
+      "MEMORY.md",
+      `# MEMORY.md\n\n## Preferences\n${rules.map((r) => `- ${r.text}`).join("\n") || "(none yet)"}\n`,
+    ),
+    textFile(
+      "config",
+      "settings.json",
+      JSON.stringify(
+        {
+          agentName: prefs.agentName,
+          theme: prefs.theme,
+          mode: prefs.mode,
+          avatarSize: prefs.avatarSize,
+          avatarBg: prefs.avatarBg,
+          notify: prefs.notify,
+          askAlways: prefs.askAlways,
+          appPermissions: prefs.appPerms,
+        },
+        null,
+        2,
+      ),
+    ),
+  ];
   notifyRef.current = prefs.notify;
   const navigatePane = (value: string) => {
     setPane(value);
@@ -1562,7 +1638,9 @@ function MaxPage() {
               setHub(true);
             }}
           >
-            <AuraMaxBrand size={62} />
+            <span className="mx-avatar-bg" style={{ background: maxAvatarBg(prefs.avatarBg) }}>
+              <AuraMaxBrand size={MAX_AVATAR_PX[prefs.avatarSize]} />
+            </span>
             <span>{agentName} {active.length > 0 && <small>{active.length} working</small>}</span>
           </button>
           <div className="mx-header-actions">
@@ -1634,7 +1712,15 @@ function MaxPage() {
           <div className="mx-body">
             <div className="mx-content" ref={contentRef}>
               {pane === "connectors" ? (
-                <AuraMaxConnectors onBrowse={openBrowser} />
+                <AuraMaxConnectors
+                  onBrowse={openBrowser}
+                  perms={prefs.appPerms}
+                  askAlways={prefs.askAlways}
+                  agentName={agentName}
+                  onPerm={(key, perm) =>
+                    savePrefs({ ...prefs, appPerms: { ...prefs.appPerms, [key]: perm } })
+                  }
+                />
               ) : pane === "browser" ? null : pane === "chat" ? (
                 <div className="mx-chat">
                   {conversationId && !current && <p className="mx-chat-caption">{title}</p>}
@@ -1940,6 +2026,8 @@ function MaxPage() {
                   onQuery={setQuery}
                   onType={setFileType}
                   onOpen={openTask}
+                  agentName={agentName}
+                  system={systemFiles}
                 />
               ) : (
                 <>
@@ -2115,7 +2203,7 @@ function MaxPage() {
               <p>Find context across your connected accounts. Choose what MAX can access.</p>
               <Button onClick={() => openHub("apps")}>Explore connectors</Button>
             </div>
-            <button type="button" className="mx-overview-memory" onClick={() => openHub("memory")}>
+            <button type="button" className="mx-overview-memory" onClick={() => openHub("identity")}>
               <Sparkles size={16} />
               Make MAX more yours
               <ChevronRight size={16} />
@@ -2148,6 +2236,10 @@ function MaxPage() {
         name={agentName}
         onRename={(name) => savePrefs({ ...prefs, agentName: name })}
         onShare={() => setInviteOpen(true)}
+        onBrowser={() => openBrowser()}
+        soul={prefs.soul}
+        onSoul={(text) => savePrefs({ ...prefs, soul: text })}
+        avatarBg={maxAvatarBg(prefs.avatarBg)}
         reminderPanel={<AuraMaxReminders reminders={records.filter((r): r is MaxReminder => r.kind === "reminder")} signedIn={signedIn === true} onSave={saveRecord} onDelete={deleteRecord} />}
         activity={
           <>
@@ -2182,6 +2274,10 @@ function MaxPage() {
         onReminders={() => openHub("upcoming")}
         onInstall={() => setInstallOpen(true)}
         onExport={exportData}
+        weekTasks={tasks.filter((t) => Date.parse(t.created_at) > Date.now() - 7 * 86400000).length}
+        onInvite={() => setInviteOpen(true)}
+        onImport={importMemory}
+        onReset={resetMax}
         onSignOut={() => {
           void supabase.auth.signOut().then(() => {
             window.location.href = "/";

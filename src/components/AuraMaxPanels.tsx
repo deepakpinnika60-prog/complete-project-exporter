@@ -12,8 +12,13 @@ import {
   CircleDot,
   DollarSign,
   FileText,
+  ChevronLeft,
+  Download,
+  Ellipsis,
   Fingerprint,
+  Folder,
   FolderOpen,
+  Globe,
   Heart,
   Laptop,
   Layers,
@@ -23,7 +28,6 @@ import {
   Share,
   MessageCircle,
   Palette,
-  Plug,
   Plus,
   Search,
   ShieldCheck,
@@ -34,7 +38,12 @@ import {
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
-import { AuraMaxConnectors } from "./AuraMaxConnectors";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
 import { AuraMaxBrand } from "./AuraMaxBrand";
 import { MaxBubble } from "./AuraMaxSettings";
 import { MaxSelfPanel } from "./MaxSelfPanel";
@@ -43,6 +52,7 @@ import { splitHandoffs, employeeLabel } from "@/lib/maxEmployees";
 import { isActive } from "@/lib/maxCore";
 import {
   goalTasks,
+  DEFAULT_MAX_SOUL,
   libraryFiles,
   type AuraMaxTask,
   type MaxObjective,
@@ -628,6 +638,15 @@ export function MaxGoals({
     </>
   );
 }
+export type MaxSystemFile = {
+  folder: string;
+  name: string;
+  size: number;
+  date: string;
+  /** Kept in storage, or generated from what MAX has saved. */
+  path?: string;
+  text?: string;
+};
 export function MaxLibrary({
   tasks,
   query,
@@ -635,6 +654,8 @@ export function MaxLibrary({
   onQuery,
   onType,
   onOpen,
+  system = [],
+  agentName = "MAX",
 }: {
   tasks: AuraMaxTask[];
   query: string;
@@ -642,7 +663,13 @@ export function MaxLibrary({
   onQuery: (v: string) => void;
   onType: (v: string) => void;
   onOpen: (id: string) => void;
+  /** Text files MAX keeps about itself, shown under System files. */
+  system?: MaxSystemFile[];
+  agentName?: string;
 }) {
+  const [systemOpen, setSystemOpen] = useState(false);
+  const [folder, setFolder] = useState<string | null>(null);
+  const [sort, setSort] = useState<"name" | "type" | "date">("name");
   const entries = libraryFiles(tasks, query, type);
   const written = tasks.filter(
     (t) => t.status === "done" && t.result && t.goal.toLowerCase().includes(query.toLowerCase()),
@@ -667,16 +694,143 @@ export function MaxLibrary({
       setBusy(null);
     }
   }
+  function saveText(name: string, text: string) {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  if (systemOpen) {
+    const seen = new Set<string>();
+    const stored: MaxSystemFile[] = [];
+    for (const t of tasks)
+      for (const f of [...(t.artifacts ?? []), ...(t.inputs ?? [])]) {
+        if (seen.has(f.path)) continue;
+        seen.add(f.path);
+        stored.push({ folder: "workspace", name: f.name, path: f.path, size: f.size, date: t.created_at });
+      }
+    const all = [...system, ...stored];
+    const ext = (n: string) => (n.includes(".") ? (n.split(".").pop() ?? "") : "");
+    const files = all
+      .filter((f) => f.folder === folder)
+      .sort((a, b) =>
+        sort === "date"
+          ? b.date.localeCompare(a.date)
+          : sort === "type"
+            ? ext(a.name).localeCompare(ext(b.name)) || a.name.localeCompare(b.name)
+            : a.name.localeCompare(b.name),
+      );
+    return (
+      <>
+        <div className="mx-system-head">
+          <button
+            type="button"
+            className="mx-circle"
+            aria-label={folder ? "Back to System files" : "Back to Library"}
+            onClick={() => (folder ? setFolder(null) : setSystemOpen(false))}
+          >
+            <ChevronLeft />
+          </button>
+          <h2>{folder ?? "System files"}</h2>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="mx-circle" aria-label="Sort files">
+                <List />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-workspace mx-pop">
+              {(["name", "type", "date"] as const).map((v) => (
+                <DropdownMenuItem key={v} onSelect={() => setSort(v)}>
+                  {sort === v ? <Check size={16} /> : <span className="w-4" />}
+                  Sort by {v}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        <p className="mx-footnote">
+          {folder
+            ? `Files ${agentName} keeps in ${folder}.`
+            : `The folders ${agentName} works from: what it remembers, how it is set up, and the files from your tasks.`}
+        </p>
+        <div className="mx-system-list">
+          {folder === null
+            ? ["memory", "config", "workspace"].map((name) => (
+                <button type="button" key={name} aria-label={`Open ${name} folder`} onClick={() => setFolder(name)}>
+                  <Folder size={22} strokeWidth={1.8} />
+                  <span>
+                    <strong>{name}</strong>
+                    <small>
+                      {all.filter((f) => f.folder === name).length}{" "}
+                      {all.filter((f) => f.folder === name).length === 1 ? "file" : "files"}
+                    </small>
+                  </span>
+                  <ChevronRight size={18} />
+                </button>
+              ))
+            : files.map((f) => (
+                <button
+                  type="button"
+                  key={f.path ?? f.name}
+                  aria-label={`Download ${f.name}`}
+                  disabled={busy === f.path}
+                  onClick={() =>
+                    f.path ? void download(f.path, f.name) : saveText(f.name, f.text ?? "")
+                  }
+                >
+                  <FileText size={22} strokeWidth={1.8} />
+                  <span>
+                    <strong>{f.name}</strong>
+                    <small>
+                      {Math.max(1, Math.round(f.size / 1024))} KB
+                      {f.date
+                        ? ` · ${new Date(f.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`
+                        : ""}
+                    </small>
+                  </span>
+                  {busy === f.path ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
+                </button>
+              ))}
+          {folder !== null && !files.length && <p className="mx-footnote">This folder is empty.</p>}
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <div className="mx-library-toolbar">
         <div className="mx-segment" aria-label="File type">
-          {["all", "documents", "data", "images"].map((t) => (
-            <button type="button" key={t} aria-pressed={type === t} onClick={() => onType(t)}>
-              {t}
+          {[
+            ["files", "Files"],
+            ["media", "Media"],
+          ].map(([t, label]) => (
+            <button type="button" key={t} aria-pressed={type === t} onClick={() => onType(t!)}>
+              {label}
             </button>
           ))}
         </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="mx-circle" aria-label="Library options">
+              <Ellipsis />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="max-workspace mx-pop">
+            <DropdownMenuItem
+              onSelect={() => {
+                setFolder(null);
+                setSystemOpen(true);
+              }}
+            >
+              <Folder size={16} />
+              System files
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <label className="mx-search">
           <Search size={18} />
           <input
@@ -728,11 +882,13 @@ export function MaxLibrary({
           text={
             query
               ? "Try another search or file type."
-              : "When MAX creates something like a document, a chart or a spreadsheet, it will appear here."
+              : type === "media"
+                ? `Images and videos ${agentName} creates for you will appear here.`
+                : `Documents, spreadsheets and dashboards ${agentName} creates for you will appear here.`
           }
         />
       )}
-      {written.length > 0 && (
+      {type !== "media" && written.length > 0 && (
         <section className="mx-panel-section">
           <h2>Written results</h2>
           {written.map((t) => (
@@ -746,9 +902,9 @@ export function MaxLibrary({
 const HUB_TABS = [
   { id: "activity", label: "Activity", Icon: List },
   { id: "approvals", label: "Approvals", Icon: ShieldCheck },
-  { id: "upcoming", label: "Upcoming", Icon: CalendarClock },
-  { id: "memory", label: "Memory", Icon: Fingerprint },
-  { id: "apps", label: "Connectors", Icon: Plug },
+  { id: "computer", label: "Computer", Icon: Laptop },
+  { id: "upcoming", label: "Scheduled tasks", Icon: CalendarClock },
+  { id: "identity", label: "Identity", Icon: Fingerprint },
 ];
 export function MaxStatusHub({
   open,
@@ -767,7 +923,15 @@ export function MaxStatusHub({
   name = "MAX",
   onRename,
   onShare,
+  onBrowser,
+  soul = "",
+  onSoul,
+  avatarBg,
 }: {
+  onBrowser?: () => void;
+  soul?: string;
+  onSoul?: (text: string) => Promise<boolean>;
+  avatarBg?: string;
   name?: string;
   onRename?: (name: string) => Promise<boolean>;
   onShare?: () => void;
@@ -789,8 +953,14 @@ export function MaxStatusHub({
   const [id, setId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [draftName, setDraftName] = useState<string | null>(null);
+  const [file, setFile] = useState<"soul" | "memory" | null>(null);
+  const [soulDraft, setSoulDraft] = useState<string | null>(null);
+  const [find, setFind] = useState<string | null>(null);
   useEffect(() => {
     if (!open) {
+      setFile(null);
+      setSoulDraft(null);
+      setFind(null);
       setDraftName(null);
       setText("");
       setId(undefined);
@@ -801,6 +971,23 @@ export function MaxStatusHub({
   );
   const repeats = maxScheduledTasks(tasks);
   const working = tasks.filter((t) => isActive(t.status)).length;
+  const persona = soul.trim() || DEFAULT_MAX_SOUL;
+  const fileText =
+    file === "soul"
+      ? `# SOUL.md\n\n${persona}\n`
+      : `# MEMORY.md\n\n## Preferences\n${rules.map((r) => `- ${r.text}`).join("\n") || "(none yet)"}\n\n## Commitments\n${repeats.map((t) => `- ${employeeLabel(t.goal)} (${t.repeat})`).join("\n") || "(none yet)"}\n`;
+  const fileName = file === "soul" ? "SOUL.md" : "MEMORY.md";
+  const hit = (text: string) => !find?.trim() || text.toLowerCase().includes(find.trim().toLowerCase());
+  function downloadFile() {
+    const url = URL.createObjectURL(new Blob([fileText], { type: "text/markdown" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
   return (
     <Dialog
       open={open}
@@ -819,7 +1006,9 @@ export function MaxStatusHub({
               <Share />
             </button>
           )}
-          <AuraMaxBrand size={96} />
+          <span className="mx-avatar-bg" style={avatarBg ? { background: avatarBg } : undefined}>
+            <AuraMaxBrand size={96} />
+          </span>
           {draftName === null ? (
             <strong>
               {name}
@@ -872,7 +1061,205 @@ export function MaxStatusHub({
             </button>
           ))}
         </div>
-        <div className="mx-hub-scroll">
+        {file && (
+          <div className="mx-file-view">
+            <div className="mx-file-bar">
+              <button
+                type="button"
+                className="mx-circle"
+                aria-label="Close file"
+                onClick={() => {
+                  setFile(null);
+                  setSoulDraft(null);
+                  setFind(null);
+                }}
+              >
+                <ChevronLeft />
+              </button>
+              <strong>{fileName}</strong>
+              {file === "soul" && onSoul && soulDraft === null && (
+                <button type="button" className="mx-circle" aria-label="Edit file" onClick={() => setSoulDraft(persona)}>
+                  <Pencil />
+                </button>
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className="mx-circle" aria-label="File options">
+                    <Ellipsis />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-workspace mx-pop">
+                  <DropdownMenuItem onSelect={() => setFind(find === null ? "" : null)}>
+                    <Search size={16} />
+                    Search in file
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={downloadFile}>
+                    <Download size={16} />
+                    Download
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      if (typeof navigator.share === "function")
+                        void navigator.share({ title: fileName, text: fileText }).catch(() => undefined);
+                      else
+                        void navigator.clipboard
+                          .writeText(fileText)
+                          .then(() => toast.success("Copied."))
+                          .catch(() => toast.error("Couldn't copy this file."));
+                    }}
+                  >
+                    <Share size={16} />
+                    Share file
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            <div className="mx-hub-scroll">
+              {find !== null && (
+                <label className="mx-search">
+                  <Search size={18} />
+                  <input
+                    autoFocus
+                    aria-label="Search in file"
+                    value={find}
+                    onChange={(e) => setFind(e.target.value)}
+                    placeholder="Find a word"
+                  />
+                </label>
+              )}
+              <p className="mx-file-about">
+                {file === "soul"
+                  ? `${name}'s persona: the values and habits it follows in every task. You can rewrite it. This note is not part of the file.`
+                  : `What ${name} remembers about how you like things done, and what it has promised to keep doing. This note is not part of the file.`}
+              </p>
+              {file === "soul" ? (
+                soulDraft === null ? (
+                  <ul className="mx-file-lines">
+                    {persona.split("\n").filter((l) => l.trim() && hit(l)).map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <form
+                    className="mx-file-edit"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setBusy(true);
+                      try {
+                        const next = soulDraft.trim() === DEFAULT_MAX_SOUL ? "" : soulDraft.trim();
+                        if (await onSoul?.(next)) setSoulDraft(null);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    <textarea
+                      aria-label="SOUL.md text"
+                      rows={12}
+                      maxLength={3000}
+                      value={soulDraft}
+                      onChange={(e) => setSoulDraft(e.target.value)}
+                    />
+                    <div className="mx-rule-actions">
+                      <Button size="sm" type="submit" disabled={busy || !soulDraft.trim()}>
+                        {busy ? <Loader2 size={14} /> : <Check size={14} />}Save
+                      </Button>
+                      <Button size="sm" type="button" variant="ghost" onClick={() => setSoulDraft(DEFAULT_MAX_SOUL)}>
+                        Restore default
+                      </Button>
+                      <Button size="sm" type="button" variant="ghost" onClick={() => setSoulDraft(null)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </form>
+                )
+              ) : (
+                <>
+                  <h3 className="mx-file-heading">Preferences</h3>
+                  <label className="mx-field">
+                    <textarea
+                      aria-label="MAX working rule"
+                      value={text}
+                      maxLength={1000}
+                      onChange={(e) => setText(e.target.value)}
+                      rows={3}
+                      placeholder="e.g. Use Telugu for summaries and include source links."
+                    />
+                  </label>
+                  <div className="mx-rule-actions">
+                    <Button
+                      size="sm"
+                      disabled={!text.trim() || busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        try {
+                          if (await onSaveRule(text, id)) {
+                            setText("");
+                            setId(undefined);
+                          }
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      {busy ? <Loader2 size={14} /> : <Plus size={14} />}Save preference
+                    </Button>
+                    {id && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setId(undefined);
+                          setText("");
+                        }}
+                      >
+                        Cancel edit
+                      </Button>
+                    )}
+                  </div>
+                  {rules.filter((r) => hit(r.text)).map((r) => (
+                    <div className="mx-rule" key={r.id}>
+                      <Brain size={16} />
+                      <span>{r.text}</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setId(r.id);
+                          setText(r.text);
+                        }}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Forget preference ${r.text}`}
+                        onClick={() => void onDelete(r.id)}
+                      >
+                        <Trash2 size={15} />
+                      </Button>
+                    </div>
+                  ))}
+                  {!rules.length && <p className="mx-footnote">Nothing saved yet.</p>}
+                  <h3 className="mx-file-heading">Commitments</h3>
+                  {repeats.filter((t) => hit(t.goal)).map((t) => (
+                    <div className="mx-rule" key={t.id}>
+                      <CalendarClock size={16} />
+                      <span>
+                        {employeeLabel(t.goal)} · {t.repeat}
+                      </span>
+                    </div>
+                  ))}
+                  {!repeats.length && (
+                    <p className="mx-footnote">Tasks {name} runs on a schedule for you show here.</p>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        <div className="mx-hub-scroll" hidden={!!file}>
           <h3 className="mx-hub-label">
             {HUB_TABS.find((t) => t.id === tab)?.label ?? "Activity"}
           </h3>
@@ -949,82 +1336,58 @@ export function MaxStatusHub({
                 ))}
             </>
           )}
-          {tab === "memory" && (
-            <>
-              <h3>Your working preferences</h3>
-              <p className="mx-footnote">
-                Add useful context, preferred language or output formats. MAX uses relevant rules
-                for future tasks; rules cannot override safety.
+          {tab === "computer" && (
+            <div className="mx-computer">
+              <div className="mx-computer-screen" aria-hidden="true">
+                <Globe size={30} strokeWidth={1.6} />
+              </div>
+              <strong>{name}'s browser</strong>
+              <p>
+                The cloud browser {name} uses to open websites and work for you. Open it to watch,
+                or to take over when a site needs you.
               </p>
-              <label className="mx-field">
-                <textarea
-                  aria-label="MAX working rule"
-                  value={text}
-                  maxLength={1000}
-                  onChange={(e) => setText(e.target.value)}
-                  rows={3}
-                  placeholder="e.g. Use Telugu for summaries and include source links."
-                />
-              </label>
-              <div className="mx-rule-actions">
+              {onBrowser && (
                 <Button
-                  size="sm"
-                  disabled={!text.trim() || busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      if (await onSaveRule(text, id)) {
-                        setText("");
-                        setId(undefined);
-                      }
-                    } finally {
-                      setBusy(false);
-                    }
+                  onClick={() => {
+                    onClose();
+                    onBrowser();
                   }}
                 >
-                  {busy ? <Loader2 size={14} /> : <Plus size={14} />}Save preference
+                  Open browser
                 </Button>
-                {id && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setId(undefined);
-                      setText("");
-                    }}
-                  >
-                    Cancel edit
-                  </Button>
-                )}
+              )}
+            </div>
+          )}
+          {tab === "identity" && (
+            <>
+              <div className="mx-identity">
+                <button type="button" onClick={() => setDraftName(name)} disabled={!onRename}>
+                  <span>
+                    <strong>Name</strong>
+                    <small>{name}</small>
+                  </span>
+                  <Pencil size={17} />
+                </button>
+                <button type="button" aria-label="Open SOUL.md" onClick={() => setFile("soul")}>
+                  <span>
+                    <strong>Soul</strong>
+                    <small>SOUL.md · the persona {name} follows</small>
+                  </span>
+                  <ChevronRight size={18} />
+                </button>
+                <button type="button" aria-label="Open MEMORY.md" onClick={() => setFile("memory")}>
+                  <span>
+                    <strong>Memory</strong>
+                    <small>
+                      MEMORY.md · {rules.length} {rules.length === 1 ? "preference" : "preferences"}
+                    </small>
+                  </span>
+                  <ChevronRight size={18} />
+                </button>
               </div>
-              {rules.map((r) => (
-                <div className="mx-rule" key={r.id}>
-                  <Brain size={16} />
-                  <span>{r.text}</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setId(r.id);
-                      setText(r.text);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Forget preference ${r.text}`}
-                    onClick={() => void onDelete(r.id)}
-                  >
-                    <Trash2 size={15} />
-                  </Button>
-                </div>
-              ))}
               <MaxSelfPanel onStart={onStart} />
             </>
           )}
-          {tab === "apps" && <AuraMaxConnectors />}
         </div>
       </DialogContent>
     </Dialog>

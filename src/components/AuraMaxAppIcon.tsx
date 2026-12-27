@@ -40,14 +40,21 @@ function vector(id: string): ReactNode {
   }
 }
 
-/** Inline vectors: no remote image requests or third-party trackers. */
-export function AuraMaxAppIcon({ id, name }: { id: string; name: string }) {
+/** Inline vectors: no remote image requests or third-party trackers. Apps without a drawing get a tile in their own colour. */
+export function AuraMaxAppIcon({ id, name, color }: { id: string; name: string; color?: string }) {
   const drawing = vector(id);
   const Icon = serviceIcons[id] ?? ({ gmail: Mail, "google-calendar": CalendarDays,
-    "google-drive": Folder, "google-sheets": FileSpreadsheet }[id]) ?? CircleHelp;
+    "google-drive": Folder, "google-sheets": FileSpreadsheet }[id]);
+  if (!drawing && !Icon && color)
+    return (
+      <span aria-hidden="true" className="mx-app-mark mx-app-letter" title={name} style={{ background: color }}>
+        {name.replace(/[^A-Za-z0-9]/g, "").slice(0, 1).toUpperCase()}
+      </span>
+    );
+  const Fallback = Icon ?? CircleHelp;
   return (
     <span aria-hidden="true" className="mx-app-mark" title={name}>
-      {drawing ? <svg viewBox="0 0 32 32" width="30" height="30" focusable="false">{drawing}</svg> : <Icon size={27} strokeWidth={1.7} />}
+      {drawing ? <svg viewBox="0 0 32 32" width="30" height="30" focusable="false">{drawing}</svg> : <Fallback size={27} strokeWidth={1.7} />}
     </span>
   );
 }

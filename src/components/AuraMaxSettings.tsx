@@ -12,6 +12,12 @@ import {
   Download,
   Globe,
   Hand,
+  CircleHelp,
+  Gift,
+  KeyRound,
+  MessagesSquare,
+  Trash2,
+  Upload,
   Loader2,
   Lock,
   MessageCircle,
@@ -43,6 +49,26 @@ export const MAX_THEMES: { id: MaxTheme; label: string; bubble: string; ink: str
   { id: "pink", label: "Pink", bubble: "#f7cbe6", ink: "#101114" },
   { id: "peach", label: "Peach", bubble: "#fbd9b5", ink: "#101114" },
 ];
+/** The colour behind the agent's avatar. */
+export const MAX_AVATAR_BG: { id: MaxPrefs["avatarBg"]; label: string; color: string }[] = [
+  { id: "none", label: "None", color: "transparent" },
+  { id: "blue", label: "Blue", color: "#d6e6ff" },
+  { id: "mint", label: "Mint", color: "#d3f1e0" },
+  { id: "peach", label: "Peach", color: "#ffe2c7" },
+  { id: "lilac", label: "Lilac", color: "#e6dbfa" },
+  { id: "sand", label: "Sand", color: "#ece4d6" },
+];
+export const maxAvatarBg = (id: MaxPrefs["avatarBg"]) =>
+  MAX_AVATAR_BG.find((b) => b.id === id)?.color ?? "transparent";
+/** Avatar width in the chat header for each size setting. */
+export const MAX_AVATAR_PX: Record<MaxPrefs["avatarSize"], number> = { small: 50, medium: 62, large: 76 };
+const HELP: [string, string][] = [
+  ["Give it a task", "Type what you need in Main chat, like you would message a person. You can send the next message without waiting."],
+  ["Keep topics apart", "Start a side chat from the menu. It stays separate from your main chat."],
+  ["Connect your apps", "Open Connectors, tap Connect and sign in on the app's own page. You can disconnect any time."],
+  ["Stay in control", "MAX asks before it sends, creates or changes anything. Approvals wait in MAX's profile."],
+  ["Run it again later", "Open a finished task and set it to repeat daily or weekly. Scheduled tasks show in MAX's profile."],
+];
 export const maxTheme = (id: MaxTheme) => MAX_THEMES.find((t) => t.id === id) ?? MAX_THEMES[0]!;
 export const MAX_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "🎉"];
 
@@ -59,11 +85,27 @@ export function maxDeviceName(ua: string): { name: string; kind: string } {
   return { name: "This browser", kind: "Web" };
 }
 
-type Page = "main" | "wallet" | "devices" | "permissions" | "notifications" | "appearance" | "data" | "legal";
+type Page =
+  | "main"
+  | "wallet"
+  | "devices"
+  | "credentials"
+  | "permissions"
+  | "channels"
+  | "notifications"
+  | "appearance"
+  | "referral"
+  | "data"
+  | "help"
+  | "legal";
 const TITLES: Record<Page, string> = {
   main: "Settings",
   devices: "Devices",
   wallet: "Wallet",
+  credentials: "Secure credentials store",
+  channels: "Messaging channels",
+  referral: "Redeem referral code",
+  help: "Help and support",
   permissions: "Permissions",
   notifications: "Notifications",
   appearance: "Appearance",
@@ -110,7 +152,15 @@ export function MaxSettings({
   onInstall,
   onExport,
   onSignOut,
+  weekTasks,
+  onInvite,
+  onImport,
+  onReset,
 }: {
+  weekTasks: number;
+  onInvite: () => void;
+  onImport: (text: string) => Promise<number>;
+  onReset: () => Promise<boolean>;
   open: boolean;
   onClose: () => void;
   prefs: MaxPrefs;
@@ -129,8 +179,15 @@ export function MaxSettings({
 }) {
   const [page, setPage] = useState<Page>("main");
   const [exporting, setExporting] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [working, setWorking] = useState(false);
+  const [resetText, setResetText] = useState("");
   useEffect(() => {
-    if (!open) setPage("main");
+    if (!open) {
+      setPage("main");
+      setImportText("");
+      setResetText("");
+    }
   }, [open]);
   const leave = (action: () => void) => () => {
     onClose();
@@ -184,6 +241,9 @@ export function MaxSettings({
                     ? "MAX, the web operator and routines are included in your plan."
                     : "A few MAX tasks a day. Ultra removes the daily limit."}
                 </p>
+                <p className="mx-set-usage">
+                  {weekTasks} {weekTasks === 1 ? "task" : "tasks"} in the last 7 days
+                </p>
                 {!ultra && (
                   <button type="button" onClick={leave(onUpgrade)}>
                     Upgrade
@@ -194,9 +254,19 @@ export function MaxSettings({
                 <Row Icon={Plug} label="Connectors" onClick={leave(onConnectors)} />
                 <Row Icon={MonitorSmartphone} label="Devices" onClick={() => setPage("devices")} />
                 <Row Icon={Wallet} label="Wallet" onClick={() => setPage("wallet")} />
-                <Row Icon={Hand} label="Permissions" onClick={() => setPage("permissions")} />
+                <Row
+                  Icon={KeyRound}
+                  label="Secure credentials store"
+                  onClick={() => setPage("credentials")}
+                />
               </div>
               <div className="mx-set-card">
+                <Row Icon={Hand} label="Permissions" onClick={() => setPage("permissions")} />
+                <Row
+                  Icon={MessagesSquare}
+                  label="Messaging channels"
+                  onClick={() => setPage("channels")}
+                />
                 <Row
                   Icon={Bell}
                   label="Notifications"
@@ -213,7 +283,9 @@ export function MaxSettings({
                 />
               </div>
               <div className="mx-set-card">
+                <Row Icon={Gift} label="Redeem referral code" onClick={() => setPage("referral")} />
                 <Row Icon={Lock} label="Data controls" onClick={() => setPage("data")} />
+                <Row Icon={CircleHelp} label="Help and support" onClick={() => setPage("help")} />
                 <Row Icon={ShieldCheck} label="Legal info" onClick={() => setPage("legal")} />
               </div>
               <span className="mx-set-caption">Your account</span>
@@ -281,26 +353,137 @@ export function MaxSettings({
               <p className="mx-set-note">Payment methods aren't available on this account yet.</p>
             </>
           )}
-          {page === "permissions" && (
+          {page === "credentials" && (
             <>
-              <span className="mx-set-caption">Connector defaults</span>
+              <div className="mx-set-hero">
+                <span>
+                  <KeyRound size={26} strokeWidth={1.8} />
+                </span>
+                <strong>Secure credentials store</strong>
+                <p>Passwords and traveller details for {prefs.agentName} to use for you.</p>
+              </div>
+              <span className="mx-set-caption">Saved info</span>
               <div className="mx-set-card">
                 <div className="mx-set-row mx-set-account">
+                  <Lock size={21} strokeWidth={1.8} />
                   <span>
-                    Ask before every change
-                    <em>MAX reads freely, and asks before it sends, creates or changes anything</em>
+                    Nothing saved
+                    <em>Saving passwords isn't available on this account yet.</em>
                   </span>
-                  <Check size={20} />
                 </div>
               </div>
               <p className="mx-set-note">
-                This is always on. Payments, final submissions and sign-ins stay in your hands.
+                When a website needs a sign-in, a code or a card, you take over {prefs.agentName}'s
+                browser and type it yourself. {prefs.agentName} never sees or keeps it.
+              </p>
+            </>
+          )}
+          {page === "channels" && (
+            <>
+              <div className="mx-set-card">
+                <div className="mx-set-row mx-set-account">
+                  <MessageCircle size={21} strokeWidth={1.8} />
+                  <span>
+                    WhatsApp
+                    <em>Not available yet</em>
+                  </span>
+                </div>
+              </div>
+              <p className="mx-set-note">
+                Chatting with {prefs.agentName} from other messaging apps isn't available yet. Your
+                chats live here, in MAX, on every device you sign in on.
+              </p>
+            </>
+          )}
+          {page === "referral" && (
+            <>
+              <div className="mx-set-hero">
+                <span>
+                  <Gift size={26} strokeWidth={1.8} />
+                </span>
+                <strong>Invitation codes</strong>
+                <p>MAX doesn't use invitation codes or tokens, so there is nothing to redeem.</p>
+              </div>
+              <div className="mx-set-card">
+                <Row label="Invite a friend with your link" onClick={leave(onInvite)} />
+              </div>
+            </>
+          )}
+          {page === "help" && (
+            <>
+              <div className="mx-set-card">
+                {HELP.map(([title, text]) => (
+                  <div className="mx-set-row mx-set-account" key={title}>
+                    <span>
+                      {title}
+                      <em>{text}</em>
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="mx-set-note">
+                Replies come from AI and can be wrong. Check anything important before you rely on
+                it.
+              </p>
+            </>
+          )}
+          {page === "permissions" && (
+            <>
+              <span className="mx-set-caption">Default permissions</span>
+              <div className="mx-set-card" role="radiogroup" aria-label="Default permissions">
+                {(
+                  [
+                    [
+                      false,
+                      "Ask for some actions",
+                      `${prefs.agentName} reads your connected apps during tasks, and asks before every action that sends, creates or changes something.`,
+                    ],
+                    [
+                      true,
+                      "Always ask",
+                      `${prefs.agentName} doesn't open your connected apps on its own during tasks. Nothing in them is read or changed without you.`,
+                    ],
+                  ] as const
+                ).map(([value, label, note]) => (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={prefs.askAlways === value}
+                    className="mx-set-row mx-set-account"
+                    key={label}
+                    onClick={() => void onPrefs({ askAlways: value })}
+                  >
+                    <span>
+                      {label}
+                      <em>{note}</em>
+                    </span>
+                    {prefs.askAlways === value && <Check size={20} />}
+                  </button>
+                ))}
+              </div>
+              <p className="mx-set-note">
+                Payments, final submissions and sign-ins always stay in your hands.
               </p>
               <span className="mx-set-caption">Manage permissions</span>
               <div className="mx-set-card">
-                <Row label="Connectors" onClick={leave(onConnectors)} />
+                <Row
+                  label="Connectors"
+                  note={String(Object.keys(prefs.appPerms).length)}
+                  onClick={leave(onConnectors)}
+                />
                 <Row label="Scheduled tasks" note={String(scheduled)} onClick={leave(onReminders)} />
                 <Row label="Alarms" note={String(reminders)} onClick={leave(onReminders)} />
+              </div>
+              <div className="mx-set-card">
+                <Row
+                  label="Reset approvals"
+                  danger
+                  onClick={() =>
+                    void onPrefs({ askAlways: false, appPerms: {} }).then(
+                      (ok) => ok && toast.success("Permissions are back to the default."),
+                    )
+                  }
+                />
               </div>
             </>
           )}
@@ -327,7 +510,9 @@ export function MaxSettings({
           {page === "appearance" && (
             <>
               <div className="mx-set-preview" aria-hidden="true">
-                <AuraMaxBrand size={44} />
+                <span className="mx-avatar-bg" style={{ background: maxAvatarBg(prefs.avatarBg) }}>
+                  <AuraMaxBrand size={MAX_AVATAR_PX[prefs.avatarSize] - 14} />
+                </span>
                 <b>{prefs.agentName}</b>
                 <i />
                 <i className="mx-set-mine" style={{ background: maxTheme(prefs.theme).bubble }} />
@@ -347,6 +532,58 @@ export function MaxSettings({
                 ))}
               </div>
               <p className="mx-set-note">The colour behind your own messages, on every device.</p>
+              <span className="mx-set-caption">Avatar size</span>
+              <div className="mx-segment mx-set-segment" role="group" aria-label="Avatar size">
+                {(["small", "medium", "large"] as const).map((size) => (
+                  <button
+                    type="button"
+                    key={size}
+                    aria-pressed={prefs.avatarSize === size}
+                    onClick={() => void onPrefs({ avatarSize: size })}
+                  >
+                    {size}
+                  </button>
+                ))}
+              </div>
+              <span className="mx-set-caption">Background colour</span>
+              <div className="mx-set-card mx-set-swatches" role="group" aria-label="Background colour">
+                {MAX_AVATAR_BG.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    aria-label={`${b.label} avatar background`}
+                    aria-pressed={prefs.avatarBg === b.id}
+                    className={b.id === "none" ? "mx-set-nobg" : ""}
+                    style={{ background: b.color }}
+                    onClick={() => void onPrefs({ avatarBg: b.id })}
+                  />
+                ))}
+              </div>
+              <span className="mx-set-caption">Mode</span>
+              <div className="mx-set-card" role="radiogroup" aria-label="Mode">
+                {(
+                  [
+                    ["system", "System", "Follows this device's light or dark setting"],
+                    ["light", "Light", "Always uses the light look"],
+                    ["dark", "Dark", "Always uses the dark look"],
+                  ] as const
+                ).map(([mode, label, note]) => (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={prefs.mode === mode}
+                    className="mx-set-row mx-set-account"
+                    key={mode}
+                    onClick={() => void onPrefs({ mode })}
+                  >
+                    <span>
+                      {label}
+                      <em>{note}</em>
+                    </span>
+                    {prefs.mode === mode && <Check size={20} />}
+                  </button>
+                ))}
+              </div>
             </>
           )}
           {page === "data" && (
@@ -381,6 +618,73 @@ export function MaxSettings({
               <p className="mx-set-note">
                 One file with all your MAX tasks, results, goals, side chats, alarms and saved
                 preferences.
+              </p>
+              <span className="mx-set-caption">Import memory</span>
+              <div className="mx-set-card mx-set-form">
+                <textarea
+                  aria-label="Memory to import"
+                  rows={4}
+                  maxLength={6000}
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                  placeholder="Paste what another AI knows about you, one fact or preference per line."
+                />
+                <button
+                  type="button"
+                  disabled={working || !importText.trim()}
+                  onClick={async () => {
+                    setWorking(true);
+                    try {
+                      const saved = await onImport(importText);
+                      if (saved) {
+                        setImportText("");
+                        toast.success(`${saved} ${saved === 1 ? "line" : "lines"} added to memory.`);
+                      }
+                    } finally {
+                      setWorking(false);
+                    }
+                  }}
+                >
+                  {working ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+                  Import
+                </button>
+              </div>
+              <p className="mx-set-note">
+                In your other AI app, ask "List everything you know about me, one item per line",
+                then paste the answer. Up to 20 lines are saved; you can edit them in MEMORY.md.
+              </p>
+              <span className="mx-set-caption">Reset {prefs.agentName}</span>
+              <div className="mx-set-card mx-set-form">
+                <input
+                  aria-label="Type RESET to confirm"
+                  value={resetText}
+                  onChange={(e) => setResetText(e.target.value)}
+                  placeholder="Type RESET to confirm"
+                  autoComplete="off"
+                />
+                <button
+                  type="button"
+                  className="mx-set-destroy"
+                  disabled={working || resetText !== "RESET"}
+                  onClick={async () => {
+                    setWorking(true);
+                    try {
+                      if (await onReset()) {
+                        setResetText("");
+                        onClose();
+                      }
+                    } finally {
+                      setWorking(false);
+                    }
+                  }}
+                >
+                  <Trash2 size={16} />
+                  Delete all MAX data
+                </button>
+              </div>
+              <p className="mx-set-note">
+                Deletes your MAX tasks, results, files, goals, side chats, alarms, memory and
+                settings for good. Your AURA account and its chats stay.
               </p>
             </>
           )}

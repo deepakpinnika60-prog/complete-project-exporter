@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   maxCustomConnection,
   MAX_CONNECTOR_CATALOG,
+  MAX_CONNECTOR_SECTIONS,
   maxCatalogConnection,
 } from "../auraMaxCatalog";
 
@@ -28,16 +29,30 @@ describe("MAX custom service boundaries", () => {
     expect(() => maxCustomConnection(" ", "https://ai.todoist.net/mcp")).toThrow();
     expect(() => maxCustomConnection("a".repeat(61), "https://ai.todoist.net/mcp")).toThrow();
   });
-  it("registration-dependent services are not ordinary connect options", () => {
-    for (const id of ["slack", "figma", "box", "swiggy"])
+  it("never offers an app as a working connection when MAX has no way to connect it", () => {
+    for (const app of MAX_CONNECTOR_CATALOG)
+      expect(Boolean(app.url) || app.mode === "google" || Boolean(app.setup)).toBe(true);
+    for (const id of ["slack", "figma", "box", "facebook", "instagram", "device-calendar"])
       expect(MAX_CONNECTOR_CATALOG.find((a) => a.id === id)?.setup).toBeTruthy();
+  });
+  it("lists the Muse connector groups and leads with Gmail, Google Calendar and Facebook", () => {
+    expect(MAX_CONNECTOR_CATALOG.filter((a) => a.featured).map((a) => a.name)).toEqual([
+      "Gmail",
+      "Google Calendar",
+      "Facebook",
+    ]);
+    for (const app of MAX_CONNECTOR_CATALOG)
+      expect(MAX_CONNECTOR_SECTIONS).toContain(app.category);
+    expect(new Set(MAX_CONNECTOR_CATALOG.map((a) => a.id)).size).toBe(MAX_CONNECTOR_CATALOG.length);
+    for (const old of ["todoist", "intercom", "zomato", "swiggy", "vercel"])
+      expect(MAX_CONNECTOR_CATALOG.find((a) => a.id === old)).toBeUndefined();
   });
   it("never treats a website or Google capability as an authorized MCP account", () => {
     const rows = [
       { url: "", status: "connected" },
       { url: "https://contacts.google.com/", status: "connected" },
     ];
-    for (const app of MAX_CONNECTOR_CATALOG.filter((a) => a.mode))
+    for (const app of MAX_CONNECTOR_CATALOG.filter((a) => a.mode || !a.url))
       expect(maxCatalogConnection(app, rows)).toBeUndefined();
   });
   it("matches the existing official endpoint including legacy Canva normalization", () => {
@@ -50,6 +65,6 @@ describe("MAX custom service boundaries", () => {
     expect(MAX_CONNECTOR_CATALOG.find((a) => a.id === "google-sheets")?.googleId).toBe(
       "google_drive",
     );
-    expect(MAX_CONNECTOR_CATALOG.find((a) => a.id === "google-contacts")?.mode).toBe("website");
+    expect(MAX_CONNECTOR_CATALOG.find((a) => a.id === "google-contacts")?.setup).toBeTruthy();
   });
 });
