@@ -3,28 +3,36 @@ import {
   Activity,
   ArrowRight,
   Brain,
+  Building2,
+  CalendarClock,
   CalendarDays,
   Check,
+  ChevronRight,
   Circle,
+  CircleDot,
+  DollarSign,
   FileText,
+  Fingerprint,
   FolderOpen,
   Heart,
-  Users,
-  Wallet,
-  Briefcase,
-  Lightbulb,
-  ListChecks,
+  Laptop,
+  Layers,
+  List,
   Loader2,
+  Palette,
+  Plug,
   Plus,
   Search,
   ShieldCheck,
   Target,
   Trash2,
-  X,
+  Users,
+  Zap,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import { AuraMaxConnectors } from "./AuraMaxConnectors";
+import { AuraMaxBrand } from "./AuraMaxBrand";
 import { MaxSelfPanel } from "./MaxSelfPanel";
 import { ApprovalQueue } from "./MaxEmployees";
 import { splitHandoffs, employeeLabel } from "@/lib/maxEmployees";
@@ -43,22 +51,20 @@ import { toast } from "sonner";
 import { maxFeedPulse, maxScheduledTasks } from "@/lib/auraMaxFeed";
 
 export function MaxSectionTitle({
-  eyebrow,
   title,
   description,
   children,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
   children?: ReactNode;
 }) {
   return (
-    <div className="mx-section-heading">
+    <div className="mx-page-title">
       <div>
-        <span className="mx-eyebrow">{eyebrow}</span>
         <h1>{title}</h1>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
       {children}
     </div>
@@ -121,8 +127,68 @@ export function MaxTaskCard({ task, onOpen }: { task: AuraMaxTask; onOpen: (id: 
           </span>
         )}
       </span>
-      <ArrowRight size={16} />
+      <ChevronRight size={18} />
     </button>
+  );
+}
+const statusText = (task: AuraMaxTask) =>
+  task.status === "done"
+    ? "Done"
+    : task.status === "cancelled"
+      ? "Stopped"
+      : task.status === "failed"
+        ? "Needs attention"
+        : "Working on it";
+/** One exchange in the conversation: what you asked on the right, MAX's reply on the left. */
+export function MaxChatTurn({ task, onOpen }: { task: AuraMaxTask; onOpen: (id: string) => void }) {
+  const live = isActive(task.status);
+  const completed = task.plan.filter((s) => s.status === "done").length;
+  const label = employeeLabel(task.goal);
+  const preview = (task.result ?? "")
+    .replace(/[#*_`>|]+|-{2,}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 260);
+  return (
+    <div className="mx-turn">
+      <time className="mx-turn-time" dateTime={task.created_at}>
+        {new Date(task.created_at).toLocaleString("en-IN", {
+          day: "numeric",
+          month: "short",
+          hour: "numeric",
+          minute: "2-digit",
+        })}
+      </time>
+      <div className="mx-bubble mx-bubble-user">{label}</div>
+      <button
+        type="button"
+        className="mx-bubble mx-bubble-agent mx-turn-reply"
+        aria-label={`Open task ${label}`}
+        onClick={() => onOpen(task.id)}
+      >
+        <span className="mx-turn-status">
+          {live ? (
+            <Loader2 size={15} />
+          ) : task.status === "done" ? (
+            <Check size={15} className="mx-ok" />
+          ) : (
+            <Circle size={15} />
+          )}
+          {statusText(task)}
+          {task.artifacts.length ? ` · ${task.artifacts.length} files` : ""}
+        </span>
+        {live && task.plan.length > 0 && (
+          <span className="mx-track">
+            <span style={{ width: `${(completed / task.plan.length) * 100}%` }} />
+          </span>
+        )}
+        {preview && <span className="mx-turn-preview">{preview}</span>}
+        <span className="mx-turn-open">
+          Open
+          <ChevronRight size={16} />
+        </span>
+      </button>
+    </div>
   );
 }
 export function MaxFeed({
@@ -145,11 +211,12 @@ export function MaxFeed({
   const { live, done, attention, upcoming, objectives } = maxFeedPulse(tasks, goals, links, new Date());
   return (
     <>
-      <MaxSectionTitle
-        eyebrow="YOUR DAILY PULSE"
-        title="Stay one step ahead."
-        description="Your work, results and next decisions. Nothing made up, nothing missed in the loaded history."
-      />
+      <MaxSectionTitle title="Feed" />
+      <div className="mx-card mx-brief-card">
+        <h2>Your morning, sorted.</h2>
+        <p>Ask MAX to bring together your calendar, important email and next steps.</p>
+        <Button onClick={onBrief}>Create my brief</Button>
+      </div>
       <div className="mx-feed-stats">
         {[
           [Activity, "In progress", live.length],
@@ -159,7 +226,7 @@ export function MaxFeed({
           const Icon = I as typeof Activity;
           return (
             <div key={String(label)}>
-              <Icon size={18} />
+              <Icon size={16} />
               <span>{String(label)}</span>
               <strong>{loaded ? String(value) : "—"}</strong>
             </div>
@@ -178,20 +245,6 @@ export function MaxFeed({
         <h2>Coming back for you</h2>
         {upcoming.map((t) => <div className="mx-upcoming" key={t.id}><CalendarDays size={20} /><div><strong>{employeeLabel(t.goal)}</strong><small>{t.repeat} · {new Date(t.next_run_at ?? "").toLocaleString()} · requires active Cloud</small></div><Button variant="ghost" aria-label={`Review scheduled task ${employeeLabel(t.goal)}`} onClick={() => onOpen(t.id)}>Review<ArrowRight size={15} /></Button></div>)}
       </section>}
-      <div className="mx-brief-card">
-        <div className="mx-icon-box">
-          <CalendarDays size={24} />
-        </div>
-        <div>
-          <span className="mx-eyebrow">A LITTLE CLARITY FOR YOUR DAY</span>
-          <h2>Your morning, sorted.</h2>
-          <p>Ask MAX to bring together your calendar, important email and next steps.</p>
-        </div>
-        <Button onClick={onBrief}>
-          Create my brief
-          <ArrowRight size={16} />
-        </Button>
-      </div>
       {live.length > 0 && (
         <section className="mx-panel-section">
           <h2>
@@ -268,124 +321,123 @@ export function MaxGoals({
   }
   return (
     <>
-      <MaxSectionTitle
-        eyebrow="THE BIGGER PICTURE"
-        title="Goals"
-        description="Give your long-term objectives a home. Link work to a goal and decide when it's truly complete."
-      >
-        <Button onClick={() => edit(null)}>
-          <Plus size={16} />
-          New goal
-        </Button>
-      </MaxSectionTitle>
-      {!goals.length ? (
-        <MaxEmpty
-          Icon={Target}
-          title="Make room for what matters"
-          text="Save an objective, add context and let MAX take on the next concrete task."
-        >
-          <Button variant="outline" onClick={() => edit(null)}>
-            Create your first goal
-          </Button>
-        </MaxEmpty>
-      ) : (
-        <div className="mx-goal-grid">
-          {goals.map((g) => {
-            const work = goalTasks(tasks, links, g.id);
-            const done = work.filter((t) => t.status === "done").length;
-            return (
-              <article key={g.id} className="mx-goal-card">
-                <div className="mx-goal-top">
-                  <span className={`mx-badge ${g.status === "done" ? "mx-success" : ""}`}>
-                    {g.status}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Delete goal ${g.title}`}
-                    onClick={async () => {
-                      if (window.confirm("Delete this goal? Its tasks and files will be kept."))
-                        await onDelete(g.id);
-                    }}
-                  >
-                    <Trash2 size={15} />
-                  </Button>
-                </div>
-                <Target size={23} />
-                <h2>{g.title}</h2>
-                <p>{g.notes || "Add context to guide the next task."}</p>
-                <small>
-                  {g.target
-                    ? `Target · ${new Date(g.target + "T12:00:00").toLocaleDateString("en-IN", { dateStyle: "medium" })}`
-                    : "No target date"}
-                </small>
-                <div className="mx-track">
-                  <span style={{ width: work.length ? `${(done / work.length) * 100}%` : "0%" }} />
-                </div>
-                <small>
-                  {done} of {work.length} linked tasks complete · goal completion is your decision
-                </small>
-                {work.slice(0, 2).map((t) => (
-                  <button
-                    type="button"
-                    className="mx-goal-task"
-                    key={t.id}
-                    onClick={() => onOpen(t.id)}
-                  >
-                    <FileText size={13} />
-                    <span>{employeeLabel(t.goal)}</span>
-                    <ArrowRight size={13} />
-                  </button>
-                ))}
-                <div className="mx-goal-actions">
-                  <Button size="sm" disabled={g.status !== "active"} onClick={() => onStart(g)}>
-                    Work on this
-                    <ArrowRight size={14} />
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => edit(g)}>
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      void onSave(
-                        {
-                          kind: "goal",
-                          title: g.title,
-                          notes: g.notes,
-                          target: g.target,
-                          status: g.status === "done" ? "active" : "done",
-                        },
-                        g.id,
-                      )
-                    }
-                  >
-                    {g.status === "done" ? "Reopen" : "Complete"}
-                  </Button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+      <MaxSectionTitle title="Goals" />
+      <section className="mx-goal-block" aria-label="Tracked goals">
+        <h2>Tracking</h2>
+        {!goals.length ? (
+          <p>Nothing is being tracked yet</p>
+        ) : (
+          <div className="mx-goal-list">
+            {goals.map((g) => {
+              const work = goalTasks(tasks, links, g.id);
+              const done = work.filter((t) => t.status === "done").length;
+              return (
+                <article key={g.id} className="mx-goal-card">
+                  <div className="mx-goal-top">
+                    <span className={`mx-badge ${g.status === "done" ? "mx-success" : ""}`}>
+                      {g.status}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Delete goal ${g.title}`}
+                      onClick={async () => {
+                        if (window.confirm("Delete this goal? Its tasks and files will be kept."))
+                          await onDelete(g.id);
+                      }}
+                    >
+                      <Trash2 size={16} />
+                    </Button>
+                  </div>
+                  <h2>{g.title}</h2>
+                  <p>{g.notes || "Add context to guide the next task."}</p>
+                  <small>
+                    {g.target
+                      ? `Target · ${new Date(g.target + "T12:00:00").toLocaleDateString("en-IN", { dateStyle: "medium" })}`
+                      : "No target date"}
+                  </small>
+                  <div className="mx-track">
+                    <span style={{ width: work.length ? `${(done / work.length) * 100}%` : "0%" }} />
+                  </div>
+                  <small>
+                    {done} of {work.length} linked tasks complete · goal completion is your decision
+                  </small>
+                  {work.slice(0, 2).map((t) => (
+                    <button
+                      type="button"
+                      className="mx-goal-task"
+                      key={t.id}
+                      onClick={() => onOpen(t.id)}
+                    >
+                      <FileText size={15} />
+                      <span>{employeeLabel(t.goal)}</span>
+                      <ChevronRight size={15} />
+                    </button>
+                  ))}
+                  <div className="mx-goal-actions">
+                    <Button size="sm" disabled={g.status !== "active"} onClick={() => onStart(g)}>
+                      Work on this
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => edit(g)}>
+                      Edit
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        void onSave(
+                          {
+                            kind: "goal",
+                            title: g.title,
+                            notes: g.notes,
+                            target: g.target,
+                            status: g.status === "done" ? "active" : "done",
+                          },
+                          g.id,
+                        )
+                      }
+                    >
+                      {g.status === "done" ? "Reopen" : "Complete"}
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
       <section className="mx-goal-categories" aria-label="Goal categories">
         <h2>Create a goal</h2>
-        <p>Pick a part of your life. Give your goal a name, then refine it with MAX.</p>
+        <p>
+          Pick a category, tell MAX a little about what you're after, and work on a plan that
+          evolves with you.
+        </p>
         {[
           { name: "Health", Icon: Heart },
           { name: "Relationships", Icon: Users },
-          { name: "Finance", Icon: Wallet },
-          { name: "Career", Icon: Briefcase },
-          { name: "Interests", Icon: Lightbulb },
-          { name: "Productivity", Icon: ListChecks },
+          { name: "Finance", Icon: DollarSign },
+          { name: "Career", Icon: Building2 },
+          { name: "Interests", Icon: Palette },
+          { name: "Productivity", Icon: Laptop },
         ].map(({ name, Icon }) => (
-          <button type="button" key={name} onClick={() => { edit(null); setTitle(`${name} goal`); }}>
-            <Icon size={18} />
+          <button
+            type="button"
+            key={name}
+            onClick={() => {
+              edit(null);
+              setTitle(`${name} goal`);
+            }}
+          >
+            <Icon size={22} strokeWidth={1.7} />
             <span>{name}</span>
-            <Plus size={16} />
+            <Plus size={20} strokeWidth={1.7} />
           </button>
         ))}
+        <button type="button" onClick={() => edit(null)}>
+          <CircleDot size={22} strokeWidth={1.7} />
+          <span>Something else</span>
+          <Plus size={20} strokeWidth={1.7} />
+        </button>
       </section>
       <Dialog
         open={editing !== undefined}
@@ -471,6 +523,9 @@ export function MaxLibrary({
   onOpen: (id: string) => void;
 }) {
   const entries = libraryFiles(tasks, query, type);
+  const written = tasks.filter(
+    (t) => t.status === "done" && t.result && t.goal.toLowerCase().includes(query.toLowerCase()),
+  );
   const [busy, setBusy] = useState<string | null>(null);
   async function download(path: string, name: string) {
     setBusy(path);
@@ -493,35 +548,30 @@ export function MaxLibrary({
   }
   return (
     <>
-      <MaxSectionTitle
-        eyebrow="EVERYTHING YOU'VE MADE"
-        title="Work worth keeping."
-        description="Reports, spreadsheets, charts and code. Your real deliverables, privately stored."
-      />
       <div className="mx-library-toolbar">
-        <label className="mx-search">
-          <Search size={17} />
-          <input
-            aria-label="Search library"
-            value={query}
-            onChange={(e) => onQuery(e.target.value)}
-            placeholder="Find a file or task…"
-          />
-        </label>
-        <div className="mx-segment">
+        <div className="mx-segment" aria-label="File type">
           {["all", "documents", "data", "images"].map((t) => (
             <button type="button" key={t} aria-pressed={type === t} onClick={() => onType(t)}>
               {t}
             </button>
           ))}
         </div>
+        <label className="mx-search">
+          <Search size={18} />
+          <input
+            aria-label="Search library"
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            placeholder="Search"
+          />
+        </label>
       </div>
       {entries.length ? (
         <div className="mx-file-grid">
           {entries.map(({ file, task }) => (
             <article key={file.path} className="mx-file-card">
               <div className="mx-file-art">
-                <FileText size={36} />
+                <FileText size={22} />
                 <span>{file.name.split(".").pop()?.toUpperCase()}</span>
               </div>
               <h3>{file.name}</h3>
@@ -552,28 +602,33 @@ export function MaxLibrary({
         </div>
       ) : (
         <MaxEmpty
-          title={query ? "No matching files" : "Your next idea could live here"}
+          Icon={Layers}
+          title={query ? "No matching files" : "Nothing created yet"}
           text={
             query
               ? "Try another search or file type."
-              : "Ask MAX to produce a report, chart, spreadsheet or code. Completed files appear here."
+              : "When MAX creates something like a document, a chart or a spreadsheet, it will appear here."
           }
         />
       )}
-      <section className="mx-panel-section">
-        <h2>Written results</h2>
-        {tasks
-          .filter(
-            (t) =>
-              t.status === "done" && t.result && t.goal.toLowerCase().includes(query.toLowerCase()),
-          )
-          .map((t) => (
+      {written.length > 0 && (
+        <section className="mx-panel-section">
+          <h2>Written results</h2>
+          {written.map((t) => (
             <MaxTaskCard key={t.id} task={t} onOpen={onOpen} />
           ))}
-      </section>
+        </section>
+      )}
     </>
   );
 }
+const HUB_TABS = [
+  { id: "activity", label: "Activity", Icon: List },
+  { id: "approvals", label: "Approvals", Icon: ShieldCheck },
+  { id: "upcoming", label: "Upcoming", Icon: CalendarClock },
+  { id: "memory", label: "Memory", Icon: Fingerprint },
+  { id: "apps", label: "Connectors", Icon: Plug },
+];
 export function MaxStatusHub({
   open,
   onClose,
@@ -616,6 +671,7 @@ export function MaxStatusHub({
     (t) => t.status === "done" && splitHandoffs(t.result ?? "").actions.length > 0,
   );
   const repeats = maxScheduledTasks(tasks);
+  const working = tasks.filter((t) => isActive(t.status)).length;
   return (
     <Dialog
       open={open}
@@ -624,29 +680,38 @@ export function MaxStatusHub({
       }}
     >
       <DialogContent className="max-workspace mx-dialog mx-hub">
-        <DialogTitle>Behind the work</DialogTitle>
-        <DialogDescription>
+        <DialogTitle className="sr-only">Behind the work</DialogTitle>
+        <DialogDescription className="sr-only">
           Your activity, decisions and what MAX remembers. Always in your control.
         </DialogDescription>
+        <div className="mx-hub-head">
+          <AuraMaxBrand size={96} />
+          <strong>MAX</strong>
+          <span>
+            <i>
+              <Zap size={11} fill="currentColor" />
+            </i>
+            {working ? `${working} ${working === 1 ? "task" : "tasks"} in progress` : "Ready"}
+          </span>
+        </div>
         <div className="mx-hub-tabs">
-          {[
-            ["activity", "Activity"],
-            ["approvals", "Approvals"],
-            ["upcoming", "Upcoming"],
-            ["memory", "Memory"],
-            ["apps", "Connectors"],
-          ].map(([k, label]) => (
+          {HUB_TABS.map(({ id, label, Icon }) => (
             <button
               type="button"
-              key={k}
-              aria-pressed={tab === k}
-              onClick={() => onTab(k ?? "activity")}
+              key={id}
+              aria-pressed={tab === id}
+              aria-label={label}
+              title={label}
+              onClick={() => onTab(id)}
             >
-              {label}
+              <Icon size={21} strokeWidth={1.8} />
             </button>
           ))}
         </div>
         <div className="mx-hub-scroll">
+          <h3 className="mx-hub-label">
+            {HUB_TABS.find((t) => t.id === tab)?.label ?? "Activity"}
+          </h3>
           {tab === "activity" && activity}
           {tab === "approvals" && (
             <>

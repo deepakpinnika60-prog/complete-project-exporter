@@ -3,6 +3,7 @@ import { maxScheduledTasks } from "@/lib/auraMaxFeed";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
+  MaxChatTurn,
   MaxFeed,
   MaxGoals,
   MaxLibrary,
@@ -26,6 +27,17 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MessageSquare,
+  MessageCircle,
+  Newspaper,
+  Lightbulb,
+  SquareCheck,
+  Shapes,
+  Plug,
+  SquarePlus,
+  Settings,
+  SquarePen,
+  Ellipsis,
+  Equal,
   Link2,
   Menu,
   ChevronRight,
@@ -76,6 +88,12 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { authHeaders, requireAccountHeaders } from "@/lib/authHeaders";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { DictationMic } from "@/components/DictationMic";
 import { AuraMaxConnectors } from "@/components/AuraMaxConnectors";
 import { AuraMaxBrowser } from "@/components/AuraMaxBrowser";
@@ -366,12 +384,32 @@ async function api(body: object) {
 }
 
 const MAX_NAV = [
-  { id: "chat", label: "Main chat", Icon: MessageSquare },
-  { id: "feed", label: "Feed", Icon: Activity },
-  { id: "ideas", label: "Ideas", Icon: Sparkles },
-  { id: "goals", label: "Goals", Icon: Target },
-  { id: "library", label: "Library", Icon: FolderSearch },
+  { id: "chat", label: "Main chat", Icon: MessageCircle },
+  { id: "feed", label: "Feed", Icon: Newspaper },
+  { id: "ideas", label: "Ideas", Icon: Lightbulb },
+  { id: "goals", label: "Goals", Icon: SquareCheck },
+  { id: "library", label: "Library", Icon: Shapes },
 ];
+const IDEA_ICON: Record<string, typeof Globe> = {
+  "Inbox brief": Mail,
+  "My day": CalendarDays,
+  "Drive finder": FolderSearch,
+  "Morning brief": Bell,
+  "Price check": Search,
+  "Deep compare": Layers,
+  "Executive report": FileText,
+  "Phone deal hunt": Phone,
+  "Trip plan": Navigation,
+  "Market brief": Globe,
+  "Budget + chart": BarChart3,
+  "Data compare": Activity,
+  "Simulation Lab": FlaskConical,
+  "Agent Swarm": Blocks,
+  "Project Brain": Cpu,
+  Engineer: Terminal,
+  "Adversarial Review": ShieldCheck,
+  "Data Intelligence": Sparkles,
+};
 type InstallPrompt = Event & { prompt: () => Promise<void> };
 function MaxPage() {
   const search = Route.useSearch();
@@ -533,6 +571,7 @@ function MaxPage() {
   const ticking = useRef(false);
   const seen = useRef(new Map<string, string>());
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false);
   const [showList, setShowList] = useState(false);
   const group = GROUPS.some((g) => g.name === search.category)
@@ -692,6 +731,14 @@ function MaxPage() {
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, [goal]);
+
+  // Like a messaging app, the conversation opens at its newest message.
+  const turnCount = tasks.length;
+  useEffect(() => {
+    if (pane !== "chat" || sel || !turnCount) return;
+    const el = contentRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [pane, sel, turnCount, conversationId, linksReady]);
 
   const steering = !!current && isActive(current.status);
   async function send() {
@@ -885,11 +932,18 @@ function MaxPage() {
     if (sel === id) setSel(null);
   }
 
+  const hint = steering
+    ? "New instruction for MAX"
+    : current
+      ? "Follow-up"
+      : goal.length > 1500
+        ? `${goal.length} / 2000`
+        : "";
   const composer = (
     <div>
       {need.length > 0 && (
-        <div className="mb-2 rounded-2xl border border-aura/50 bg-aura/10 p-3">
-          <p className="text-[13px]">
+        <div className="mx-need">
+          <p>
             This task needs your{" "}
             {need
               .map((n) =>
@@ -914,57 +968,31 @@ function MaxPage() {
           />
         </div>
       )}
-      <div className="max-composer rounded-lg border border-border bg-card p-3 focus-within:border-aura/50">
+      {hint && <p className="mx-composer-hint">{hint}</p>}
+      <div className="max-composer">
         {files.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 px-2 pt-1">
+          <div className="mx-composer-files">
             {files.map((f) => (
-              <span
-                key={f.path}
-                className="flex items-center gap-1 rounded-full border border-border bg-muted/40 py-1 pl-2.5 pr-1 text-[11px]"
-              >
-                <FileText className="h-3 w-3 text-aura" />
+              <span key={f.path}>
+                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="max-w-[140px] truncate">{f.name}</span>
                 <Button
                   variant="ghost"
                   type="button"
                   aria-label={`Remove ${f.name}`}
                   onClick={() => setFiles((x) => x.filter((y) => y.path !== f.path))}
-                  className="rounded-full p-0.5 hover:bg-muted"
+                  className="h-6 w-6 rounded-full p-0"
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-3.5 w-3.5" />
                 </Button>
               </span>
             ))}
           </div>
         )}
-        <textarea
-          ref={inputRef}
-          value={goal}
-          onChange={(e) => setGoal(e.target.value)}
-          rows={1}
-          maxLength={2000}
-          onKeyDown={(e) => {
-            if (
-              e.key === "Enter" &&
-              !e.shiftKey &&
-              window.matchMedia("(min-width: 1024px)").matches
-            ) {
-              e.preventDefault();
-              send();
-            }
-          }}
-          placeholder={
-            steering
-              ? "Change direction or add details…"
-              : current
-                ? "Ask a follow-up…"
-                : "What would you like to get done?"
-          }
-          aria-label="Task for MAX"
-          className="block max-h-[180px] w-full resize-none bg-transparent px-3 py-2 text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
-        />
-        <div className="flex items-center gap-1 px-1 pb-1">
-          {!steering && (
+        <div className="mx-composer-row">
+          {steering ? (
+            <span className="w-3 shrink-0" />
+          ) : (
             <>
               <input
                 ref={fileRef}
@@ -980,60 +1008,64 @@ function MaxPage() {
                 onClick={() => fileRef.current?.click()}
                 disabled={uploading || files.length >= MAX_INPUTS}
                 aria-label="Attach files"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted/50 hover:text-foreground disabled:opacity-40"
+                className="mx-composer-plus"
               >
-                {uploading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Paperclip className="h-4 w-4" />
-                )}
+                {uploading ? <Loader2 className="animate-spin" /> : <Plus strokeWidth={1.8} />}
               </Button>
             </>
           )}
-          <DictationMic value={goal} onChange={setGoal} />
-          <span className="min-w-0 flex-1 truncate px-1 text-[11px] text-muted-foreground">
-            {steering ? (
-              "New instruction"
-            ) : current ? (
-              "Follow-up"
-            ) : goal.length > 1500 ? (
-              <span className="text-aura">{goal.length} / 2000</span>
-            ) : (
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="h-3 w-3 text-aura" />
-                MAX <span className="mx-1 text-border">/</span> Ultra
-                <span className="ml-2 hidden text-[10px] text-muted-foreground/70 lg:inline">
-                  · Enter to start
-                </span>
-              </span>
-            )}
-          </span>
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={send}
-            disabled={
-              signedIn !== true ||
-              !!loadError ||
-              !!workspaceError ||
-              groupingError ||
-              !workspaceReady ||
-              !linksReady ||
-              sending ||
-              uploading ||
-              goal.trim().length < (steering ? 2 : MAX_GOAL_MIN)
+          <textarea
+            ref={inputRef}
+            value={goal}
+            onChange={(e) => setGoal(e.target.value)}
+            rows={1}
+            maxLength={2000}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                window.matchMedia("(min-width: 1024px)").matches
+              ) {
+                e.preventDefault();
+                send();
+              }
+            }}
+            placeholder={
+              steering ? "Change direction or add details…" : current ? "Ask a follow-up…" : "Message"
             }
-            aria-label={steering ? "Send instruction" : "Start task"}
-            className="max-send flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground transition disabled:opacity-40"
-          >
-            {sending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : steering ? (
-              <Navigation className="h-4 w-4" />
-            ) : (
-              <ArrowUp className="h-4 w-4" />
-            )}
-          </Button>
+            aria-label="Task for MAX"
+          />
+          <span className="mx-composer-mic">
+            <DictationMic value={goal} onChange={setGoal} />
+          </span>
+          {(goal.trim().length > 0 || sending) && (
+            <Button
+              variant="ghost"
+              type="button"
+              onClick={send}
+              disabled={
+                signedIn !== true ||
+                !!loadError ||
+                !!workspaceError ||
+                groupingError ||
+                !workspaceReady ||
+                !linksReady ||
+                sending ||
+                uploading ||
+                goal.trim().length < (steering ? 2 : MAX_GOAL_MIN)
+              }
+              aria-label={steering ? "Send instruction" : "Start task"}
+              className="max-send disabled:opacity-40"
+            >
+              {sending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : steering ? (
+                <Navigation className="h-4 w-4" />
+              ) : (
+                <ArrowUp className="h-5 w-5" />
+              )}
+            </Button>
+          )}
         </div>
       </div>
     </div>
@@ -1165,8 +1197,9 @@ function MaxPage() {
     setPane(value);
     setShowList(false);
   };
-  const navigation = (
-    <nav aria-label="MAX navigation" className="mx-navigation">
+  const closeMenu = () => setShowList(false);
+  const navigation = (bar: boolean) => (
+    <nav aria-label="MAX navigation" className={bar ? "mx-tabbar" : "mx-navigation"}>
       {MAX_NAV.map(({ id, label, Icon }) => (
         <Link
           key={id}
@@ -1174,9 +1207,14 @@ function MaxPage() {
           search={(prev) => ({ ...prev, tab: id })}
           className={pane === id ? "mx-nav-active" : ""}
           aria-current={pane === id ? "page" : undefined}
-          onClick={() => { setVoiceOpen(false); setShowList(false); }}
+          aria-label={label}
+          title={label}
+          onClick={() => {
+            setVoiceOpen(false);
+            setShowList(false);
+          }}
         >
-          <Icon size={19} />
+          <Icon size={bar ? 24 : 22} strokeWidth={1.8} />
           <span>{label}</span>
           {id === "feed" && active.length > 0 && <small>{active.length}</small>}
         </Link>
@@ -1185,62 +1223,60 @@ function MaxPage() {
   );
   const rail = (
     <>
-      <Link to="/max" search={{ tab: "chat" }} className="mx-product">
-        <AuraMaxBrand size={43} />
-        <span>
-          <strong>MAX</strong>
-          <small>by Neuron</small>
-        </span>
-        <span className="mx-product-tag">PERSONAL AI</span>
+      <Link to="/max" search={{ tab: "chat" }} className="mx-rail-title" onClick={closeMenu}>
+        MAX
       </Link>
-      <Button className="mx-new" variant="outline" onClick={newTask}>
-        <Plus size={16} />
-        New task<span>↗</span>
-      </Button>
-      {navigation}
+      <span className="mx-rail-caption">TABS</span>
+      {navigation(false)}
+      <div className="mx-rail-divider" />
+      <span className="mx-rail-caption">MORE</span>
       <button
         type="button"
-        className={`mx-rail-connectors ${pane === "connectors" ? "mx-nav-active" : ""}`}
+        className={`mx-rail-item ${pane === "connectors" ? "mx-nav-active" : ""}`}
         onClick={() => openHub("apps")}
       >
-        <Link2 size={18} />
+        <Plug size={22} strokeWidth={1.8} />
         Connectors
-        <ChevronRight size={14} />
       </button>
       <button
         type="button"
-        className={`mx-rail-connectors ${pane === "browser" ? "mx-nav-active" : ""}`}
+        className={`mx-rail-item ${pane === "browser" ? "mx-nav-active" : ""}`}
         onClick={() => openBrowser()}
       >
-        <Globe size={18} />
+        <Globe size={22} strokeWidth={1.8} />
         Open browser
-        <ChevronRight size={14} />
       </button>
       <button
         type="button"
-        className="mx-create-space"
+        className="mx-rail-item"
+        onClick={() => {
+          setShowList(false);
+          openHub("upcoming");
+        }}
+      >
+        <Bell size={22} strokeWidth={1.8} />
+        Reminders
+      </button>
+      <button type="button" className="mx-rail-item" onClick={newTask}>
+        <Plus size={22} strokeWidth={1.8} />
+        New task
+      </button>
+      <button
+        type="button"
+        className="mx-rail-item"
         onClick={() => {
           setConversationDialog(true);
           setShowList(false);
         }}
       >
-        <Plus size={18} />
+        <SquarePlus size={22} strokeWidth={1.8} />
         Create a space
       </button>
-      <button type="button" className="mx-rail-connectors" onClick={() => { setShowList(false); openHub("upcoming"); }}>
-        <Bell size={18} />Reminders<ChevronRight size={14} />
-      </button>
+      <p className="mx-rail-help">
+        Make MAX yours. Add a space for anything that you care about.
+      </p>
       <div className="mx-rail-divider" />
-      <div className="mx-rail-caption">
-        YOUR SPACES
-        <button
-          type="button"
-          aria-label="New side chat"
-          onClick={() => setConversationDialog(true)}
-        >
-          <Plus size={15} />
-        </button>
-      </div>
+      <span className="mx-rail-caption">SIDE CHATS</span>
       <button
         type="button"
         className={`mx-conversation ${!conversationId ? "mx-current" : ""}`}
@@ -1256,10 +1292,13 @@ function MaxPage() {
           setFiles([]);
         }}
       >
-        <MessageSquare size={15} />
+        <MessageCircle size={17} />
         <span>Main conversation</span>
       </button>
       <div className="mx-conversations">
+        {conversations.length === 0 && (
+          <p className="mx-rail-empty">Side chats will appear here if you start one</p>
+        )}
         {conversations.map((c) => (
           <div key={c.id} className="mx-conversation-row">
             <button
@@ -1277,7 +1316,7 @@ function MaxPage() {
                 setShowList(false);
               }}
             >
-              <MessageSquare size={15} />
+              <MessageCircle size={17} />
               <span>{c.title}</span>
             </button>
             <button
@@ -1292,7 +1331,7 @@ function MaxPage() {
                   void deleteRecord(c.id);
               }}
             >
-              <X size={13} />
+              <X size={15} />
             </button>
           </div>
         ))}
@@ -1300,32 +1339,43 @@ function MaxPage() {
       <div className="mx-rail-bottom">
         <button
           type="button"
-          className="mx-status-launch"
+          className="mx-circle"
+          aria-label="MAX status and settings"
+          title={active.length ? `${active.length} tasks in progress` : "Ready when you are"}
           onClick={() => {
+            setShowList(false);
             setHubTab("activity");
             setHub(true);
           }}
         >
-          <AuraMaxBrand size={30} />
-          <span>
-            <strong>Your MAX</strong>
-            <small>
-              {active.length ? `${active.length} tasks in progress` : "Ready when you are"}
-            </small>
-          </span>
-          <ChevronDown size={15} />
+          <Settings />
         </button>
-        <Link to="/" className="mx-back">
-          <ArrowLeft size={14} />
-          AURA account
-        </Link>
+        <button type="button" className="mx-rail-search" onClick={() => navigatePane("library")}>
+          <Search size={17} />
+          Search
+        </button>
+        <button
+          type="button"
+          className="mx-circle"
+          aria-label="New side chat"
+          onClick={() => {
+            setConversationDialog(true);
+            setShowList(false);
+          }}
+        >
+          <SquarePen />
+        </button>
       </div>
+      <Link to="/" className="mx-back">
+        <ArrowLeft size={14} />
+        AURA account
+      </Link>
     </>
   );
   if (signedIn === null)
     return (
       <div className="max-workspace mx-signin" role="status">
-        <AuraMaxBrand size={72} />
+        <AuraMaxBrand size={96} />
         <p>Opening your MAX workspace…</p>
         <Loader2 size={18} />
       </div>
@@ -1333,12 +1383,11 @@ function MaxPage() {
   if (signedIn === false)
     return (
       <div className="max-workspace mx-signin">
-        <AuraMaxBrand size={100} />
-        <span className="mx-eyebrow">NEURON / MAX</span>
-        <h1>Your ambition.<br />A little more possible.</h1>
-        <p>A personal workspace for research, analysis and work that moves forward.</p>
+        <AuraMaxBrand size={120} />
+        <h1>Welcome to MAX</h1>
+        <p>Your personal AI agent for research, plans and work that moves forward.</p>
         <Link to="/" className="mx-signin-button">
-          Continue with your AURA account<ArrowRight size={17} />
+          Continue with your AURA account
         </Link>
         <small>One account. Your MAX tasks, kept privately.</small>
       </div>
@@ -1359,54 +1408,60 @@ function MaxPage() {
           <Button
             variant="ghost"
             size="icon"
-            className="mx-menu-button"
+            className="mx-circle mx-menu-button"
             aria-label="Open MAX menu"
             onClick={() => setShowList(true)}
           >
-            <Menu size={19} />
+            <Equal />
           </Button>
-          <div className="mx-breadcrumb">
-            <button
-              type="button"
-              className="mx-agent-status"
-              aria-label="Open MAX status"
-              onClick={() => { setHubTab("activity"); setHub(true); }}
-            >
-              <AuraMaxBrand size={46} />
-              <span>MAX {active.length > 0 && <small>{active.length} working</small>}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            className="mx-agent-status"
+            aria-label="Open MAX status"
+            onClick={() => {
+              setHubTab("activity");
+              setHub(true);
+            }}
+          >
+            <AuraMaxBrand size={68} />
+            <span>MAX {active.length > 0 && <small>{active.length} working</small>}</span>
+          </button>
           <div className="mx-header-actions">
-            <Button variant="ghost" size="icon" aria-label="Talk to MAX" onClick={() => setVoiceOpen(true)}><Phone size={18} /></Button>
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Show workspace overview"
-              aria-expanded={overviewOpen}
-              onClick={() => setOverviewOpen((open) => !open)}
+              className="mx-circle"
+              aria-label="Talk to MAX"
+              onClick={() => setVoiceOpen(true)}
             >
-              <LayoutGrid size={18} />
+              <Phone />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Open MAX connectors"
-              onClick={() => openHub("apps")}
-            >
-              <Link2 size={18} />
-            </Button>
-            <span className="mx-private">
-              <ShieldCheck size={13} />
-              Private workspace
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Install MAX"
-              onClick={() => setInstallOpen(true)}
-            >
-              <Download size={18} />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="mx-circle"
+                  aria-label="More MAX options"
+                >
+                  <Ellipsis />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-workspace mx-pop">
+                <DropdownMenuItem onSelect={() => setOverviewOpen((open) => !open)}>
+                  <LayoutGrid size={18} />
+                  {overviewOpen ? "Hide workspace overview" : "Show workspace overview"}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openHub("apps")}>
+                  <Plug size={18} />
+                  Open MAX connectors
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setInstallOpen(true)}>
+                  <Download size={18} />
+                  Install MAX
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
         {(loadError || workspaceError || groupingError) && (
@@ -1430,27 +1485,23 @@ function MaxPage() {
         )}
         <div className="mx-work-area">
           <div className="mx-body">
-            <div className="mx-content">
+            <div className="mx-content" ref={contentRef}>
               {pane === "connectors" ? (
                 <AuraMaxConnectors onBrowse={openBrowser} />
               ) : pane === "browser" ? null : pane === "chat" ? (
                 <div className="mx-chat">
-                  <div className="mx-chat-heading">
-                    <div>
-                      <span className="mx-eyebrow">YOUR CONVERSATION</span>
-                      <h2>{title}</h2>
-                    </div>
-                    <Button variant="ghost" size="sm" onClick={() => setConversationDialog(true)}>
-                      <Plus size={14} />
-                      Side chat
-                    </Button>
-                  </div>
+                  {conversationId && !current && <p className="mx-chat-caption">{title}</p>}
                   {current ? (
                     <>
                       <div className="mx-selected-toolbar">
-                        <Button variant="ghost" size="sm" onClick={() => setSel(null)}>
-                          <ArrowLeft size={14} />
-                          Conversation
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="mx-circle"
+                          aria-label="Back to conversation"
+                          onClick={() => setSel(null)}
+                        >
+                          <ArrowLeft />
                         </Button>
                         <div className="mx-segment" aria-label="Progress detail">
                           {["simple", "steps", "logs"].map((d) => (
@@ -1467,7 +1518,7 @@ function MaxPage() {
                         {isActive(current.status) ? (
                           <>
                             <Button
-                              variant="outline"
+                              variant="secondary"
                               size="sm"
                               onClick={() =>
                                 void taskAction(isPaused(current) ? "resume" : "pause", current.id)
@@ -1476,7 +1527,11 @@ function MaxPage() {
                               {isPaused(current) ? <Play size={13} /> : <Pause size={13} />}{" "}
                               {isPaused(current) ? "Resume" : "Pause"}
                             </Button>
-                            <Button variant="ghost" size="sm" onClick={() => void stop(current.id)}>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => void stop(current.id)}
+                            >
                               <Square size={13} />
                               Stop
                             </Button>
@@ -1486,15 +1541,16 @@ function MaxPage() {
                             <Button
                               variant="ghost"
                               size="icon"
+                              className="mx-circle"
                               aria-label="Share task"
                               disabled={current.status !== "done"}
                               onClick={() => void share(current)}
                             >
-                              <Share2 size={15} />
+                              <Share2 />
                             </Button>
                             {current.share_id && (
                               <Button
-                                variant="ghost"
+                                variant="secondary"
                                 size="sm"
                                 onClick={async () => {
                                   const r = await api({
@@ -1514,13 +1570,14 @@ function MaxPage() {
                             <Button
                               variant="ghost"
                               size="icon"
+                              className="mx-circle"
                               aria-label="Delete task"
                               onClick={() => {
                                 if (window.confirm("Delete this task and its files?"))
                                   void remove(current.id);
                               }}
                             >
-                              <Trash2 size={15} />
+                              <Trash2 />
                             </Button>
                           </>
                         )}
@@ -1544,66 +1601,96 @@ function MaxPage() {
                       </p>
                     </div>
                   ) : visibleTasks.length ? (
-                    <div className="mx-conversation-history">
-                      <p className="mx-history-note">
-                        <MessageSquare size={13} />
-                        Your work stays here. Open a task to see its result or add a follow-up.
-                      </p>
-                      {visibleTasks.map((t) => (
-                        <MaxTaskCard key={t.id} task={t} onOpen={openTask} />
+                    <div className="mx-thread-list">
+                      {[...visibleTasks].reverse().map((t) => (
+                        <MaxChatTurn key={t.id} task={t} onOpen={openTask} />
                       ))}
                     </div>
                   ) : (
                     <div className="mx-welcome">
-                      <div className="mx-agent-intro">
+                      <div className="mx-bubble mx-bubble-agent">
                         <h1>Hi, I’m MAX.</h1>
-                        <p>Your personal agent for research, plans and projects.</p>
+                        <p>
+                          I’m your personal agent, not just a regular assistant. I can help take
+                          research, plans and projects off your plate.
+                        </p>
                       </div>
-                      <div className="mx-agent-intro">
-                        <p>A few things we can do together:</p>
+                      <div className="mx-bubble mx-bubble-agent">
+                        <p>A few things to know about me:</p>
                         <ul>
-                          <li>Research a question and compare sources.</li>
-                          <li>Work through data, charts and documents.</li>
-                          <li>Keep tasks and goals in your workspace.</li>
+                          <li>I have my own computer, so I can keep working while you’re away.</li>
+                          <li>I research a question, compare sources and work through data.</li>
+                          <li>Important actions stay in your hands — I ask before anything leaves.</li>
                         </ul>
-                        <p>What would you like to work on?</p>
                       </div>
-                      <div className="mx-starter-grid">
+                      <div className="mx-bubble mx-bubble-agent">
+                        <p>What would you like to work on?</p>
+                        <div className="mx-options">
+                          {[
+                            {
+                              Icon: Globe,
+                              title: "Go deeper",
+                              text: "Research with sources",
+                              goal: IDEAS[5]?.g ?? "",
+                            },
+                            {
+                              Icon: BarChart3,
+                              title: "Make it add up",
+                              text: "Analyse data & create charts",
+                              goal: IDEAS[10]?.g ?? "",
+                            },
+                            {
+                              Icon: CalendarDays,
+                              title: "Clear my day",
+                              text: "Your personal morning brief",
+                              goal: IDEAS[3]?.g ?? "",
+                            },
+                          ].map((x) => (
+                            <button type="button" key={x.title} onClick={() => pickIdea(x.goal)}>
+                              <x.Icon size={19} />
+                              <span>
+                                {x.title}
+                                <small>{x.text}</small>
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="mx-bubble mx-bubble-agent mx-apps-card">
+                        <strong>Connect your apps</strong>
                         {[
                           {
-                            Icon: Globe,
-                            title: "Go deeper",
-                            text: "Research with sources",
-                            goal: IDEAS[5]?.g ?? "",
+                            id: "gmail",
+                            name: "Gmail",
+                            text: "Read your inbox and draft replies",
                           },
                           {
-                            Icon: BarChart3,
-                            title: "Make it add up",
-                            text: "Analyse data & create charts",
-                            goal: IDEAS[10]?.g ?? "",
+                            id: "google-calendar",
+                            name: "Google Calendar",
+                            text: "See your week and find free time",
                           },
                           {
-                            Icon: CalendarDays,
-                            title: "Clear my day",
-                            text: "Your personal morning brief",
-                            goal: IDEAS[3]?.g ?? "",
+                            id: "google-drive",
+                            name: "Google Drive",
+                            text: "Find and summarise your documents",
                           },
-                        ].map((x) => (
-                          <button type="button" key={x.title} onClick={() => pickIdea(x.goal)}>
-                            <x.Icon size={19} />
-                            <strong>{x.title}</strong>
-                            <small>{x.text}</small>
-                            <ArrowRight size={14} />
+                        ].map((app) => (
+                          <button
+                            type="button"
+                            key={app.id}
+                            className="mx-app-row"
+                            aria-label={`Explore ${app.name} connection`}
+                            onClick={() => openHub("apps")}
+                          >
+                            <AuraMaxAppIcon id={app.id} name={app.name} />
+                            <span>
+                              <strong>{app.name}</strong>
+                              <small>{app.text}</small>
+                            </span>
                           </button>
                         ))}
-                      </div>
-                      <div className="mx-home-apps">
-                        <span>Connect your apps</span>
-                        <div>
+                        <div className="mx-app-more">
                           {[
-                            { id: "gmail", name: "Gmail" },
-                            { id: "google-calendar", name: "Google Calendar" },
-                            { id: "google-drive", name: "Google Drive" },
                             { id: "notion", name: "Notion" },
                             { id: "github", name: "GitHub" },
                             { id: "slack", name: "Slack" },
@@ -1617,22 +1704,39 @@ function MaxPage() {
                               <AuraMaxAppIcon id={app.id} name={app.name} />
                             </button>
                           ))}
-                          <button type="button" aria-label="Explore all connectors" onClick={() => openHub("apps")}>
+                          <button
+                            type="button"
+                            aria-label="Explore all connectors"
+                            onClick={() => openHub("apps")}
+                          >
                             <Plus size={19} />
                           </button>
                         </div>
                       </div>
                       <p className="mx-welcome-note">
-                        <ShieldCheck size={13} />
-                        Built around your ambition. Important actions stay in your hands.
+                        <ShieldCheck size={14} />
+                        Important actions stay in your hands.
                       </p>
                     </div>
                   )}
                 </div>
               ) : pane === "feed" ? (
                 <>
-                  <MaxFeed tasks={tasks} goals={objectives} links={links} loaded={signedIn === true && workspaceReady && !workspaceError && !loadError} onGoals={() => setPane("goals")} onOpen={openTask} onBrief={() => pickIdea(IDEAS[3]?.g ?? "")} />
-                  <AuraMaxReminders reminders={records.filter((r): r is MaxReminder => r.kind === "reminder")} signedIn={signedIn === true} onSave={saveRecord} onDelete={deleteRecord} />
+                  <MaxFeed
+                    tasks={tasks}
+                    goals={objectives}
+                    links={links}
+                    loaded={signedIn === true && workspaceReady && !workspaceError && !loadError}
+                    onGoals={() => setPane("goals")}
+                    onOpen={openTask}
+                    onBrief={() => pickIdea(IDEAS[3]?.g ?? "")}
+                  />
+                  <AuraMaxReminders
+                    reminders={records.filter((r): r is MaxReminder => r.kind === "reminder")}
+                    signedIn={signedIn === true}
+                    onSave={saveRecord}
+                    onDelete={deleteRecord}
+                  />
                 </>
               ) : pane === "goals" ? (
                 <MaxGoals
@@ -1670,53 +1774,49 @@ function MaxPage() {
                 />
               ) : (
                 <>
-                  <MaxSectionTitle
-                    eyebrow="A SPARK IS ALL IT TAKES"
-                    title="What could we do today?"
-                    description="Start with a direction. Make it yours. MAX does the work — you set the ambition."
-                  />
-                  <div className="mx-idea-tabs">
-                    {GROUPS.map((g) => (
-                      <button
-                        type="button"
-                        key={g.name}
-                        aria-pressed={group === g.name}
-                        onClick={() => setGroup(g.name)}
-                      >
-                        <g.Icon size={16} />
-                        {GROUP_INFO[g.name]?.label}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mx-idea-description">{GROUP_INFO[group]?.desc}</p>
-                  {group === "DIGITAL EMPLOYEES" ? (
-                    <EmployeeDesk onStart={pickIdea} setups={records.filter((r) => r.kind === "employee")} canSave={signedIn === true && workspaceReady && !workspaceMore && !workspaceError} onSave={saveRecord} />
-                  ) : (
-                    <div className="mx-ideas-grid">
-                      {IDEAS.filter((x) =>
-                        GROUPS.find((g) => g.name === group)?.items.includes(x.t),
-                      ).map((x, i) => {
-                        const Icon = [Globe, BarChart3, FileText, CalendarDays][i % 4] ?? Globe;
-                        return (
-                          <button
-                            type="button"
-                            key={x.t}
-                            className="mx-idea-card"
-                            onClick={() => pickIdea(x.g)}
-                          >
-                            <span className="mx-idea-number">0{i + 1}</span>
-                            <Icon size={26} />
-                            <h2>{x.t}</h2>
-                            <p>{IDEA_SUBTITLE[x.t]}</p>
-                            <span className="mx-idea-cta">
-                              Make this yours
-                              <ArrowRight size={16} />
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <MaxSectionTitle title="Ideas" />
+                  {[...GROUPS.slice(1), ...GROUPS.slice(0, 1)].map((g) => (
+                    <section
+                      key={g.name}
+                      className="mx-panel-section"
+                      aria-label={GROUP_INFO[g.name]?.label}
+                    >
+                      <h2>{GROUP_INFO[g.name]?.label}</h2>
+                      <p className="mx-group-desc">{GROUP_INFO[g.name]?.desc}</p>
+                      {g.name === "DIGITAL EMPLOYEES" ? (
+                        <EmployeeDesk
+                          onStart={pickIdea}
+                          setups={records.filter((r) => r.kind === "employee")}
+                          canSave={
+                            signedIn === true && workspaceReady && !workspaceMore && !workspaceError
+                          }
+                          onSave={saveRecord}
+                        />
+                      ) : (
+                        <div className="mx-idea-list">
+                          {IDEAS.filter((x) => g.items.includes(x.t)).map((x) => {
+                            const Icon = IDEA_ICON[x.t] ?? Sparkles;
+                            return (
+                              <button
+                                type="button"
+                                key={x.t}
+                                className="mx-idea-row"
+                                onClick={() => pickIdea(x.g)}
+                              >
+                                <span className="mx-idea-icon">
+                                  <Icon size={22} strokeWidth={1.8} />
+                                </span>
+                                <span>
+                                  <strong>{x.t}</strong>
+                                  <small>{IDEA_SUBTITLE[x.t]}</small>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  ))}
                 </>
               )}
               {(browserVisited || pane === "browser") && (
@@ -1724,7 +1824,7 @@ function MaxPage() {
                   <AuraMaxBrowser signedIn={signedIn === true} initialGoal={browserGoal} />
                 </div>
               )}
-              {tasks.length > 0 && (
+              {tasks.length > 0 && pane !== "chat" && (
                 <div className="mx-history-more">
                   <small>Showing {tasks.length} saved tasks</small>
                   {hasMoreTasks && (
@@ -1742,33 +1842,40 @@ function MaxPage() {
             </div>
             {pane === "chat" && (
               <div className="mx-composer-dock">
+                {hasMoreTasks && !current && (
+                  <div className="mx-history-more">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={loadingMore}
+                      onClick={() => void loadMoreTasks()}
+                    >
+                      {loadingMore ? <Loader2 size={14} /> : <History size={14} />}Load older tasks
+                    </Button>
+                  </div>
+                )}
                 {goalId && (
                   <div className="mx-goal-context">
-                    <Target size={13} />
+                    <Target size={14} />
                     Working toward {objectives.find((g) => g.id === goalId)?.title ?? "your goal"}
                     <button
                       type="button"
                       aria-label="Remove goal context"
                       onClick={() => setGoalId(null)}
                     >
-                      <X size={13} />
+                      <X size={14} />
                     </button>
                   </div>
                 )}
                 {composer}
-                <div className="mx-composer-caption">
-                  <span>
-                    <span className="mx-status-dot" />
-                    Background work. Clear progress.
-                  </span>
-                  <span>Results can be imperfect. Check important details.</span>
-                </div>
+                <p className="mx-composer-caption">
+                  Results can be imperfect. Check important details.
+                </p>
               </div>
             )}
           </div>
           <aside className="mx-overview" aria-label="Workspace overview" hidden={!overviewOpen}>
             <div className="mx-overview-title">
-              <span className="mx-eyebrow">THE BIG PICTURE</span>
               <h2>Your workspace</h2>
               <p>
                 {signedIn
@@ -1791,26 +1898,26 @@ function MaxPage() {
               className="mx-overview-action"
               onClick={() => openHub("approvals")}
             >
-              <ShieldCheck size={20} />
+              <ShieldCheck size={22} />
               <span>
                 <strong>Your decisions</strong>
                 <small>Review proposed actions</small>
               </span>
-              <ArrowRight size={15} />
+              <ChevronRight size={16} />
             </button>
             <button
               type="button"
               className="mx-overview-action"
               onClick={() => openHub("upcoming")}
             >
-              <CalendarDays size={20} />
+              <CalendarDays size={22} />
               <span>
                 <strong>On the horizon</strong>
                 <small>
                   {signedIn ? `${upcoming.length} scheduled reruns` : "Repeats & goal dates"}
                 </small>
               </span>
-              <ArrowRight size={15} />
+              <ChevronRight size={16} />
             </button>
             <section className="mx-overview-recent">
               <h3>Recent work</h3>
@@ -1837,19 +1944,16 @@ function MaxPage() {
               <Blocks size={24} />
               <h3>Bring your apps along.</h3>
               <p>Find context across your connected accounts. Choose what MAX can access.</p>
-              <Button variant="outline" onClick={() => openHub("apps")}>
-                Explore connectors
-                <ArrowRight size={15} />
-              </Button>
+              <Button onClick={() => openHub("apps")}>Explore connectors</Button>
             </div>
             <button type="button" className="mx-overview-memory" onClick={() => openHub("memory")}>
               <Sparkles size={16} />
               Make MAX more yours
-              <ArrowRight size={14} />
+              <ChevronRight size={16} />
             </button>
           </aside>
         </div>
-        <div className="mx-mobile-nav">{navigation}</div>
+        <div className="mx-mobile-nav">{navigation(true)}</div>
       </main>
       <Dialog open={showList} onOpenChange={setShowList}>
         <DialogContent
@@ -2039,7 +2143,7 @@ function Thread({
   };
 
   return (
-    <div className="max-thread mx-auto w-full max-w-3xl space-y-5 px-4 py-8 sm:px-6">
+    <div className="max-thread w-full space-y-4">
       {task.parent_id && (
         <Button
           variant="ghost"
@@ -2057,10 +2161,10 @@ function Thread({
       {!running && (
         <div className="max-label flex items-center gap-2 text-aura">
           <span className="h-1.5 w-1.5 rounded-full bg-aura" />
-          MAX / {statusWord(task.status)}
+          {statusWord(task.status)} · {ago(task.updated_at)} ago
         </div>
       )}
-      <h1 className="max-task-title border-b border-border pb-6 font-serif text-3xl leading-snug sm:text-4xl">
+      <h1 className="max-task-title">
         {employee ? modeOf(task.goal).text : task.goal}
       </h1>
       {employee && <EmployeeBanner employee={employee} task={task} />}
@@ -2097,7 +2201,7 @@ function Thread({
       )}
 
       {detail !== "simple" && (
-        <section className="max-step-panel border-y border-border py-2">
+        <section className="max-step-panel">
           <div className="flex items-center gap-2 border-b border-border/60 px-4 py-3 text-sm">
             {running ? (
               <ListChecks className="h-4 w-4 text-aura" />
@@ -2202,7 +2306,7 @@ function Thread({
       {task.artifacts?.length > 0 && <Files items={task.artifacts} />}
 
       {task.result && (
-        <section className="max-result-section border-t border-border py-5">
+        <section className="max-result-section">
           <div className="mb-2 flex items-center gap-1">
             <span className="text-[11px] font-medium tracking-[0.2em] text-aura">RESULT</span>
             <Button
@@ -2353,7 +2457,7 @@ function Files({ items }: { items: MaxArtifact[] }) {
   const kb = (n: number) =>
     n > 1024 * 1024 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
   return (
-    <section className="max-result-section border-t border-border py-5">
+    <section className="max-result-section">
       <span className="text-[11px] font-medium tracking-[0.2em] text-aura">
         FILES FROM MAX'S COMPUTER
       </span>
