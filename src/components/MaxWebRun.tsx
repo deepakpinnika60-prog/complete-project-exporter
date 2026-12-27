@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { OperatorCard } from "@/components/OperatorCard";
-import { closeOperator, operatorProfile, reduceOperator, runOperator, type OperatorView } from "@/lib/operatorClient";
+import { closeOperator, OperatorHttpError, operatorProfile, reduceOperator, runOperator, type OperatorView } from "@/lib/operatorClient";
 import type { OpResume } from "@/lib/operatorCore";
 import { supabase } from "@/integrations/supabase/client";
 
 type RunInput = { sealed?: string; goal: string; resume?: OpResume; approve?: boolean; takeover?: boolean; grab?: boolean; steer?: string };
 
 /** Runs an approved MAX web action right inside the task — same cloud browser, same safety stops as the home screen. */
-export function MaxWebRun({ goal, onFinish, resume }: { goal: string; onFinish: (note: string) => void; resume?: { sealed: string; secret?: boolean } }) {
+export function MaxWebRun({ goal, onFinish, resume, onBlocked }: { goal: string; onFinish: (note: string) => void; resume?: { sealed: string; secret?: boolean }; /** The account's plan does not include web tasks. */ onBlocked?: (why: string) => void }) {
   const [view, setView] = useState<OperatorView>({ goal, steps: [], running: true });
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -26,6 +26,7 @@ export function MaxWebRun({ goal, onFinish, resume }: { goal: string; onFinish: 
       await runOperator({ ...input, profile }, (e) => setView((v) => reduceOperator(v, e)), ctrl.signal);
     } catch (err) {
       if (ctrl.signal.aborted) return;
+      if (err instanceof OperatorHttpError && err.status === 403) onBlocked?.(err.message);
       setView((v) => ({ ...v, running: false, error: err instanceof Error ? err.message : "Web task failed." }));
       return;
     }

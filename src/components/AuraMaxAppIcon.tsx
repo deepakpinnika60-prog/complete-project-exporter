@@ -3,6 +3,10 @@ import {
   BookOpen, Bot, Boxes, Bug, CalendarDays, CircleHelp, Cloud, Code2,
   ContactRound, Database, FileSpreadsheet, Folder, Github, Layers,
   Mail, MessageCircle, Search, ShoppingBag, Utensils,
+  Bed, Bell, Bike, Briefcase, Calculator, CalendarClock, Car, ChefHat, ClipboardList, Compass,
+  CreditCard, FileText, FlaskConical, Headphones, HeartPulse, Home, Hotel, Link2, ListTodo,
+  Megaphone, Moon, Music, NotebookPen, Package, Plane, Presentation, Receipt, Scale, Send,
+  ShoppingBasket, ShoppingCart, Store, Ticket, Truck, Users, Video, Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -12,6 +16,22 @@ const serviceIcons: Record<string, LucideIcon> = {
   huggingface: Bot, context7: Code2, exa: Search, mslearn: BookOpen,
   buffer: Layers, airtable: Database, box: Boxes, atlassian: Cloud,
   swiggy: ShoppingBag, zomato: Utensils,
+};
+
+/** Apps without a drawn logo: a white symbol on the app's own colour instead of a bare letter. */
+const tileIcons: Record<string, LucideIcon> = {
+  "google-docs": FileText, "outlook-mail": Mail, "google-slides": Presentation,
+  "google-forms": ClipboardList, "google-tasks": ListTodo, calendly: CalendarClock,
+  granola: NotebookPen, messenger: MessageCircle, "instagram-messages": Send, spotify: Music,
+  agoda: Hotel, radisson: Bed, "car-rental-brain": Car, thetravelclub: Compass, staythere: Home,
+  expedia: Plane, duffel: Plane, opentable: Utensils, deglaze: ChefHat, doordash: Truck,
+  grubhub: Utensils, "eight-sleep": Moon, withings: Scale, "function-health": FlaskConical,
+  peloton: Bike, "meta-business": Briefcase, dropbox: Package, zoom: Video, shopify: Store,
+  quickbooks: Calculator, xero: Receipt, hubspot: Users, klaviyo: Megaphone, zendesk: Headphones,
+  paypal: Wallet, link: Link2, "shop-pay": CreditCard, walmart: ShoppingCart,
+  instacart: ShoppingBasket, ticketmaster: Ticket, "uber-parcel": Package,
+  "device-calendar": CalendarDays, "device-contacts": ContactRound, "device-reminders": Bell,
+  "device-health": HeartPulse, "device-home": Home,
 };
 
 function vector(id: string): ReactNode {
@@ -45,6 +65,13 @@ export function AuraMaxAppIcon({ id, name, color }: { id: string; name: string; 
   const drawing = vector(id);
   const Icon = serviceIcons[id] ?? ({ gmail: Mail, "google-calendar": CalendarDays,
     "google-drive": Folder, "google-sheets": FileSpreadsheet }[id]);
+  const Tile = tileIcons[id];
+  if (!drawing && !Icon && Tile && color)
+    return (
+      <span aria-hidden="true" className="mx-app-mark mx-app-letter" title={name} style={{ background: color }}>
+        <Tile size={22} strokeWidth={2} />
+      </span>
+    );
   if (!drawing && !Icon && color)
     return (
       <span aria-hidden="true" className="mx-app-mark mx-app-letter" title={name} style={{ background: color }}>

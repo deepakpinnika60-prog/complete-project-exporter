@@ -7,9 +7,15 @@ import { MaxWebRun } from "./MaxWebRun";
 export function AuraMaxBrowser({
   signedIn,
   initialGoal,
+  ultra,
+  onUpgrade,
 }: {
   signedIn: boolean;
   initialGoal: string;
+  /** Whether this account has AURA Ultra; the server still decides. */
+  ultra: boolean;
+  /** Opens the AURA Ultra payment screen. */
+  onUpgrade: (why: string) => void;
 }) {
   const [goal, setGoal] = useState(initialGoal);
   const [run, setRun] = useState<string>();
@@ -72,6 +78,19 @@ export function AuraMaxBrowser({
             the configured browser service; otherwise the operator reads web pages only. Opening
             this screen does not start a provider call.
           </p>
+          {signedIn && !ultra && (
+            <p role="status" className="mx-connector-notice">
+              Browser tasks are part of AURA Ultra.{" "}
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto p-0"
+                onClick={() => onUpgrade("Browser tasks are part of AURA Ultra.")}
+              >
+                Upgrade to AURA Ultra
+              </Button>
+            </p>
+          )}
           {!signedIn && (
             <p role="status" className="mx-connector-notice">
               Sign in to start browser tasks.
@@ -80,7 +99,14 @@ export function AuraMaxBrowser({
         </form>
       ) : (
         <>
-          <MaxWebRun goal={run} onFinish={setFinished} />
+          <MaxWebRun
+            goal={run}
+            onFinish={setFinished}
+            onBlocked={(why) => {
+              setRun(undefined);
+              onUpgrade(why);
+            }}
+          />
           {finished && (
             <p role="status" className="mx-connector-notice">
               {finished}

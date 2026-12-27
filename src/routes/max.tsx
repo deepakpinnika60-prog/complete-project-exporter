@@ -1469,9 +1469,9 @@ function MaxPage() {
       <Link to="/max" search={{ tab: "chat" }} className="mx-rail-title" onClick={closeMenu}>
         {agentName}
       </Link>
-      <span className="mx-rail-caption">TABS</span>
+      <span className="mx-rail-caption mx-rail-tabs">TABS</span>
       {navigation(false)}
-      <div className="mx-rail-divider" />
+      <div className="mx-rail-divider mx-rail-tabs" />
       <span className="mx-rail-caption">MORE</span>
       <button
         type="button"
@@ -1646,6 +1646,7 @@ function MaxPage() {
         open={upgrade !== null}
         initial="AURA Ultra"
         reason={upgrade || undefined}
+        onApproved={() => setUltra(true)}
         onOpenChange={(v) => {
           if (!v) setUpgrade(null);
         }}
@@ -2109,7 +2110,12 @@ function MaxPage() {
               )}
               {(browserVisited || pane === "browser") && (
                 <div hidden={pane !== "browser"}>
-                  <AuraMaxBrowser signedIn={signedIn === true} initialGoal={browserGoal} />
+                  <AuraMaxBrowser
+                    signedIn={signedIn === true}
+                    initialGoal={browserGoal}
+                    ultra={ultra}
+                    onUpgrade={setUpgrade}
+                  />
                 </div>
               )}
               {tasks.length > 0 && (pane === "feed" || pane === "library") && (

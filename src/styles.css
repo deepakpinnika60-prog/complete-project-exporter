@@ -1307,6 +1307,8 @@ a[href*="lovable.app/?utm"] {
 .max-workspace.mx-menu-dialog {position:fixed;left:0;top:0;--tw-translate-x:0;--tw-translate-y:0;transform:none;width:min(340px,88vw);max-width:none;height:100dvh;max-height:100dvh;padding:0;border:0;border-radius:0 24px 24px 0;display:block;overflow:auto;}
 .max-workspace.mx-menu-dialog .mx-mobile-rail {height:100%;min-height:0;padding:calc(26px + env(safe-area-inset-top)) 18px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;background:var(--max-rail);}
 .max-workspace.mx-dialog.mx-menu-dialog>button:last-child {display:none;}
+/* The phone menu skips the tabs the bottom bar already shows. */
+.max-workspace.mx-menu-dialog .mx-rail-tabs, .max-workspace.mx-menu-dialog .mx-navigation {display:none;}
 
 /* Bottom tab bar */
 .max-workspace .mx-mobile-nav {display:none;}
