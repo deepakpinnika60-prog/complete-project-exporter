@@ -52,8 +52,12 @@ def prepare(root: Path) -> None:
             for filename in ("ic_launcher.png", "ic_launcher_round.png"):
                 shutil.copyfile(root / "public/max-icon-192.png", folder / filename)
     (res / "drawable/aura_max_foreground.xml").write_text('''<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-  <group android:translateX="22" android:translateY="22">
-    <path android:fillColor="#00000000" android:strokeColor="#ff8a45" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M32,23L32,15L25,15M22,23L42,23Q47,23 47,28L47,42Q47,47 42,47L22,47Q17,47 17,42L17,28Q17,23 22,23M12,32L12,40M52,32L52,40M25,33L25,38M39,33L39,38" />
+  <group android:translateX="25.2" android:translateY="24" android:scaleX="0.6" android:scaleY="0.6">
+    <path android:fillColor="#e0723f" android:pathData="M59,4C61,19 85,30 85,57C85,77 68,92 48,92C28,92 11,77 11,57C11,39 25,27 39,21C48,17 56,12 59,4Z" />
+    <path android:fillColor="#3dffffff" android:pathData="M23,46a12,6.5 -32 1,0 20,-10a12,6.5 -32 1,0 -20,10Z" />
+    <path android:fillColor="#2a1a12" android:pathData="M33.6,57a4.4,6 0 1,0 8.8,0a4.4,6 0 1,0 -8.8,0ZM53.6,57a4.4,6 0 1,0 8.8,0a4.4,6 0 1,0 -8.8,0Z" />
+    <path android:fillColor="#ffffff" android:pathData="M35,54.6a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0ZM55,54.6a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#2a1a12" android:strokeWidth="2.3" android:strokeLineCap="round" android:pathData="M42.5,68.5Q48,72.9 53.5,68.5" />
   </group>
 </vector>''')
     for filename in ("ic_launcher.xml", "ic_launcher_round.xml"):
@@ -64,7 +68,7 @@ def prepare(root: Path) -> None:
             raise ValueError("Adaptive launcher foreground missing")
         foreground.set(ANDROID + "drawable", "@drawable/aura_max_foreground")
         tree.write(path, encoding="utf-8", xml_declaration=True)
-    (res / "values/ic_launcher_background.xml").write_text('<resources><color name="ic_launcher_background">#281a13</color></resources>')
+    (res / "values/ic_launcher_background.xml").write_text('<resources><color name="ic_launcher_background">#f8ead9</color></resources>')
     # AURA's splash art must not appear in the independent MAX app.
     styles = res / "values/styles.xml"
     tree = ET.parse(styles)

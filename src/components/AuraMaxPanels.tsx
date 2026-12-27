@@ -733,7 +733,7 @@ export function MaxGoals({
             </label>
           )}
           <Button disabled={!title.trim() || busy} onClick={() => void save()}>
-            {busy ? <Loader2 size={16} /> : <Check size={16} />}Save goal
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}Save goal
           </Button>
         </DialogContent>
       </Dialog>
@@ -968,7 +968,7 @@ export function MaxLibrary({
                   disabled={busy === file.path}
                   onClick={() => void download(file.path, file.name)}
                 >
-                  {busy === file.path ? <Loader2 size={14} /> : <FolderOpen size={14} />}Download
+                  {busy === file.path ? <Loader2 size={14} className="animate-spin" /> : <FolderOpen size={14} />}Download
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => onOpen(task.id)}>
                   View task

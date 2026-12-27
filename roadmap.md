@@ -1,4 +1,9 @@
 # Current completion tasks
+## MAX phone fixes, new character and icon (27 Dec, latest)
+- [x] Side menu no longer slides half off the phone screen on the published site (the fix now survives publishing); message box grows to fit a picked idea or goal; feed counts sit in one row; Upgrade button, spinners and the app download link fixed.
+- [x] Ideas: old Digital employees block removed. New MAX character (ember) everywhere, and the same character as app icon, tab icon and phone-app icon.
+- [x] Library, Goals, Ideas, Feed, chat, menu, status, settings, invite, install and call screens clicked through on a phone-size screen in light and dark as a test user; MAX tests pass.
+- [ ] Not compared side by side with the Muse app itself (no Muse account here). The new phone-app icon needs a new APK build; a real phone was not used.
 ## MAX own look: warm terracotta (27 Dec, latest)
 - [x] MAX no longer looks like a Muse copy: cream paper, espresso ink, terracotta accent, serif titles, squared controls, labelled bottom bar, name beside the avatar, tailed bubbles, warm dark mode; Feed and welcome wording rewritten; Clay is the default chat colour. Features unchanged.
 - [x] Fixes found on the way: welcome used "MAX" after a rename, outdated "Cloud is active" / "website password" messages, bullets outside result cards, black chat colour invisible in dark mode, theme preview ignored the chosen colour, browser bar colour.

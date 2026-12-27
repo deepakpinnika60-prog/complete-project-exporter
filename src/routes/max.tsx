@@ -123,7 +123,7 @@ import { MaxProcess } from "@/components/ChatProcess";
 import { AuraUpgradeModal } from "@/components/AuraUpgradeModal";
 import { shareUrl } from "@/lib/siteUrl";
 import { maxPhases } from "@/lib/maxPhases";
-import { ApprovalQueue, EmployeeBanner, EmployeeDesk } from "@/components/MaxEmployees";
+import { ApprovalQueue, EmployeeBanner } from "@/components/MaxEmployees";
 import { employeeLabel, employeeOf, splitHandoffs } from "@/lib/maxEmployees";
 import { mdTables, tablesCsv } from "@/lib/maxTables";
 import {
@@ -751,7 +751,8 @@ function MaxPage() {
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
-  }, [goal]);
+    // The box is hidden on other tabs, so measure again when the chat comes back.
+  }, [goal, pane]);
 
   // Like a messaging app, the conversation opens at its newest message.
   const turnCount = tasks.length + records.filter((r) => r.kind === "call").length;
@@ -2073,7 +2074,7 @@ function MaxPage() {
               ) : (
                 <>
                   <MaxSectionTitle title="Ideas" />
-                  {[...GROUPS.slice(1), ...GROUPS.slice(0, 1)].map((g) => (
+                  {GROUPS.slice(1).map((g) => (
                     <section
                       key={g.name}
                       className="mx-panel-section"
@@ -2081,38 +2082,27 @@ function MaxPage() {
                     >
                       <h2>{GROUP_INFO[g.name]?.label}</h2>
                       <p className="mx-group-desc">{GROUP_INFO[g.name]?.desc}</p>
-                      {g.name === "DIGITAL EMPLOYEES" ? (
-                        <EmployeeDesk
-                          onStart={pickIdea}
-                          setups={records.filter((r) => r.kind === "employee")}
-                          canSave={
-                            signedIn === true && workspaceReady && !workspaceMore && !workspaceError
-                          }
-                          onSave={saveRecord}
-                        />
-                      ) : (
-                        <div className="mx-idea-list">
-                          {IDEAS.filter((x) => g.items.includes(x.t)).map((x) => {
-                            const Icon = IDEA_ICON[x.t] ?? Sparkles;
-                            return (
-                              <button
-                                type="button"
-                                key={x.t}
-                                className="mx-idea-row"
-                                onClick={() => pickIdea(x.g)}
-                              >
-                                <span className="mx-idea-icon">
-                                  <Icon size={22} strokeWidth={1.8} />
-                                </span>
-                                <span>
-                                  <strong>{x.t}</strong>
-                                  <small>{IDEA_SUBTITLE[x.t]}</small>
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
+                      <div className="mx-idea-list">
+                        {IDEAS.filter((x) => g.items.includes(x.t)).map((x) => {
+                          const Icon = IDEA_ICON[x.t] ?? Sparkles;
+                          return (
+                            <button
+                              type="button"
+                              key={x.t}
+                              className="mx-idea-row"
+                              onClick={() => pickIdea(x.g)}
+                            >
+                              <span className="mx-idea-icon">
+                                <Icon size={22} strokeWidth={1.8} />
+                              </span>
+                              <span>
+                                <strong>{x.t}</strong>
+                                <small>{IDEA_SUBTITLE[x.t]}</small>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </section>
                   ))}
                 </>
@@ -2411,7 +2401,7 @@ function MaxPage() {
             </p>
             <a
               className="mx-website-link"
-              href="https://github.com/deepakpinnika60-prog/deepakaura-ai-companion/actions/workflows/build-max-apk.yml"
+              href="https://github.com/deepakpinnika60-prog/complete-project-exporter/actions/workflows/build-max-apk.yml"
               target="_blank"
               rel="noopener noreferrer"
             >
