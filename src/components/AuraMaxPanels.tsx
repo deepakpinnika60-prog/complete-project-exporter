@@ -131,6 +131,23 @@ export function MaxTaskCard({ task, onOpen }: { task: AuraMaxTask; onOpen: (id: 
     </button>
   );
 }
+/** A short plain-text taste of a result: its opening sentences, never headings or table rows. */
+export function maxResultPreview(result: string): string {
+  const clean = (text: string) =>
+    text
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/[#*_`>|]+|-{2,}/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 260);
+  const prose = result
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !/^(#|\||[-=*_]{3,}$)/.test(line))
+    .slice(0, 3)
+    .join(" ");
+  return clean(prose) || clean(result);
+}
 const statusText = (task: AuraMaxTask) =>
   task.status === "done"
     ? "Done"
@@ -144,11 +161,7 @@ export function MaxChatTurn({ task, onOpen }: { task: AuraMaxTask; onOpen: (id: 
   const live = isActive(task.status);
   const completed = task.plan.filter((s) => s.status === "done").length;
   const label = employeeLabel(task.goal);
-  const preview = (task.result ?? "")
-    .replace(/[#*_`>|]+|-{2,}/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 260);
+  const preview = maxResultPreview(task.result ?? "");
   return (
     <div className="mx-turn">
       <time className="mx-turn-time" dateTime={task.created_at}>

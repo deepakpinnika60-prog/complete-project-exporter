@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MaxFeed } from "./AuraMaxPanels";
+import { MaxFeed, maxResultPreview } from "./AuraMaxPanels";
 import type { AuraMaxTask, MaxObjective } from "@/lib/auraMaxWorkspace";
 afterEach(cleanup);
 describe("MAX personal Feed navigation", () => {
@@ -20,5 +20,13 @@ describe("MAX personal Feed navigation", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Saved activity isn't available");
     expect(screen.getByText("Your saved feed needs an account")).toBeInTheDocument();
     expect(screen.queryByText("Your feed starts with your first task")).not.toBeInTheDocument();
+  });
+});describe("MAX conversation preview", () => {
+  it("shows a result's opening sentences without headings or table rows", () => {
+    const result = "# Best phones\nPick **Phone A** for battery life.\n\n## Comparison\n| Phone | Price |\n|---|---|\n| Phone A | 22,999 |\n\nSee [the source](https://example.com).";
+    expect(maxResultPreview(result)).toBe("Pick Phone A for battery life. See the source.");
+  });
+  it("falls back to the heading when a result has nothing else", () => {
+    expect(maxResultPreview("# Best phones")).toBe("Best phones");
   });
 });

@@ -11,7 +11,7 @@ export function MaxProcess({ phases, running, latest, ms }: { phases: MaxPhase[]
       <div>
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
           className="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3 py-1.5 text-[12px] text-muted-foreground transition hover:border-aura/50 hover:text-foreground">
-          <span className="h-1.5 w-1.5 rounded-full bg-aura" />{workedFor(ms)} · {phases.length} stages
+          <span className="h-1.5 w-1.5 rounded-full bg-aura" />{workedFor(ms)} · {phases.length} {phases.length === 1 ? "stage" : "stages"}
           <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
         {open && <div className="mt-3 pl-1"><ol className="flex flex-col gap-2 border-l border-aura/30 pl-4">{phases.map((p) => (

@@ -33,3 +33,31 @@ export function AuraMaxBrand({ size = 40, className = "" }: { size?: number; cla
     </svg>
   );
 }
+
+/** Library tab mark: two rounds and two squares, drawn to sit beside the line icons. */
+export function MaxLibraryIcon({
+  size = 24,
+  strokeWidth = 1.8,
+}: {
+  size?: number | string;
+  strokeWidth?: number | string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="7.25" cy="7.25" r="3.75" />
+      <rect x="13.25" y="3.5" width="7.5" height="7.5" rx="2" />
+      <rect x="3.5" y="13.25" width="7.5" height="7.5" rx="2" />
+      <circle cx="16.75" cy="16.75" r="3.75" />
+    </svg>
+  );
+}

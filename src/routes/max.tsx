@@ -31,7 +31,6 @@ import {
   Newspaper,
   Lightbulb,
   SquareCheck,
-  Shapes,
   Plug,
   SquarePlus,
   Settings,
@@ -97,7 +96,7 @@ import {
 import { DictationMic } from "@/components/DictationMic";
 import { AuraMaxConnectors } from "@/components/AuraMaxConnectors";
 import { AuraMaxBrowser } from "@/components/AuraMaxBrowser";
-import { AuraMaxBrand } from "@/components/AuraMaxBrand";
+import { AuraMaxBrand, MaxLibraryIcon } from "@/components/AuraMaxBrand";
 import { AuraMaxAppIcon } from "@/components/AuraMaxAppIcon";
 import { AuraMaxVoice } from "@/components/AuraMaxVoice";
 import { AuraMaxReminders } from "@/components/AuraMaxReminders";
@@ -388,7 +387,7 @@ const MAX_NAV = [
   { id: "feed", label: "Feed", Icon: Newspaper },
   { id: "ideas", label: "Ideas", Icon: Lightbulb },
   { id: "goals", label: "Goals", Icon: SquareCheck },
-  { id: "library", label: "Library", Icon: Shapes },
+  { id: "library", label: "Library", Icon: MaxLibraryIcon },
 ];
 const IDEA_ICON: Record<string, typeof Globe> = {
   "Inbox brief": Mail,
@@ -739,6 +738,17 @@ function MaxPage() {
     const el = contentRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [pane, sel, turnCount, conversationId, linksReady]);
+  // Every other screen, and an opened task, starts from its top instead of the last screen's scroll position.
+  // The router puts the old position back right after a tab change, so the reset is repeated on the next frame.
+  useEffect(() => {
+    if (pane === "chat" && !sel) return;
+    const toTop = () => {
+      if (contentRef.current) contentRef.current.scrollTop = 0;
+    };
+    toTop();
+    const frame = requestAnimationFrame(toTop);
+    return () => cancelAnimationFrame(frame);
+  }, [pane, sel]);
 
   const steering = !!current && isActive(current.status);
   async function send() {
@@ -1223,6 +1233,7 @@ function MaxPage() {
   );
   const rail = (
     <>
+      <div className="mx-rail-scroll">
       <Link to="/max" search={{ tab: "chat" }} className="mx-rail-title" onClick={closeMenu}>
         MAX
       </Link>
@@ -1336,6 +1347,8 @@ function MaxPage() {
           </div>
         ))}
       </div>
+      </div>
+      <div className="mx-rail-foot">
       <div className="mx-rail-bottom">
         <button
           type="button"
@@ -1370,6 +1383,7 @@ function MaxPage() {
         <ArrowLeft size={14} />
         AURA account
       </Link>
+      </div>
     </>
   );
   if (signedIn === null)
@@ -1423,7 +1437,7 @@ function MaxPage() {
               setHub(true);
             }}
           >
-            <AuraMaxBrand size={68} />
+            <AuraMaxBrand size={62} />
             <span>MAX {active.length > 0 && <small>{active.length} working</small>}</span>
           </button>
           <div className="mx-header-actions">
@@ -1520,6 +1534,8 @@ function MaxPage() {
                             <Button
                               variant="secondary"
                               size="sm"
+                              className="mx-tool-text"
+                              title={isPaused(current) ? "Resume" : "Pause"}
                               onClick={() =>
                                 void taskAction(isPaused(current) ? "resume" : "pause", current.id)
                               }
@@ -1530,6 +1546,8 @@ function MaxPage() {
                             <Button
                               variant="secondary"
                               size="sm"
+                              className="mx-tool-text"
+                              title="Stop"
                               onClick={() => void stop(current.id)}
                             >
                               <Square size={13} />
@@ -1824,7 +1842,7 @@ function MaxPage() {
                   <AuraMaxBrowser signedIn={signedIn === true} initialGoal={browserGoal} />
                 </div>
               )}
-              {tasks.length > 0 && pane !== "chat" && (
+              {tasks.length > 0 && (pane === "feed" || pane === "library") && (
                 <div className="mx-history-more">
                   <small>Showing {tasks.length} saved tasks</small>
                   {hasMoreTasks && (
