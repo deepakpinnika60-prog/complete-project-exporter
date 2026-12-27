@@ -70,5 +70,3 @@ use the editor.
 - MAX side chats/goals use owner-scoped tagged `memories` via `/api/max-workspace`; exclude metadata from model memory and queue linked tasks only after metadata saves. Keeps existing storage and engine safe.
 
 - AURA/MAX use normal accounts, not the retired shared-password gate; retain server bearer checks.
-
-- Phone-app Google sign-in (src/lib/appHandoff.ts, appSignIn.ts, /app-signin, /api/app-handoff): the app opens the phone browser, and the signed-in browser returns a one-time sign-in pass through the app link `<app id>://auth`, sealed to a key only that app install holds — Google blocks sign-in inside app windows, and a bare token in an app link could be caught by another app. APK builds load the published site named in CAP_SERVER_URL of both workflows.
