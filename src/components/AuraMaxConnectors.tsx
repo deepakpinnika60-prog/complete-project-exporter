@@ -159,7 +159,7 @@ export function AuraMaxConnectors({ onBrowse }: { onBrowse?: (goal: string) => v
     <section className="mx-connectors">
       <div className="mx-connect-heading">
         <div>
-          <h3>Connect your world.</h3>
+          <h3>Connectors</h3>
           <p className="mx-footnote">
             One workspace for your apps. Choose what MAX can read, and review what it changes.
           </p>
@@ -414,7 +414,9 @@ export function AuraMaxConnectors({ onBrowse }: { onBrowse?: (goal: string) => v
                             : maxConnectionState(c)}
                     </small>
                   </span>
-                  <Link2 size={15} />
+                  <em>
+                    {c?.status === "connected" ? "Manage" : a.mode === "website" ? "View" : "Connect"}
+                  </em>
                 </button>
               );
             })}

@@ -61,3 +61,31 @@ export function MaxLibraryIcon({
     </svg>
   );
 }
+
+/** Feed tab mark: a page with a picture block and lines of text. */
+export function MaxFeedIcon({
+  size = 24,
+  strokeWidth = 1.8,
+}: {
+  size?: number | string;
+  strokeWidth?: number | string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="6.5" y="4" width="14" height="16" rx="2.5" />
+      <path d="M6.5 8H5a1.5 1.5 0 0 0-1.5 1.5v8A2.5 2.5 0 0 0 6 20h2" />
+      <rect x="10" y="7.5" width="3.5" height="3.5" rx=".6" />
+      <path d="M16.5 8.5h.5M10 14.5h7M10 17h4.5" />
+    </svg>
+  );
+}

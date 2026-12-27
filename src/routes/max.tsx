@@ -28,7 +28,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MessageSquare,
   MessageCircle,
-  Newspaper,
   Lightbulb,
   SquareCheck,
   Plug,
@@ -96,7 +95,7 @@ import {
 import { DictationMic } from "@/components/DictationMic";
 import { AuraMaxConnectors } from "@/components/AuraMaxConnectors";
 import { AuraMaxBrowser } from "@/components/AuraMaxBrowser";
-import { AuraMaxBrand, MaxLibraryIcon } from "@/components/AuraMaxBrand";
+import { AuraMaxBrand, MaxFeedIcon, MaxLibraryIcon } from "@/components/AuraMaxBrand";
 import { AuraMaxAppIcon } from "@/components/AuraMaxAppIcon";
 import { AuraMaxVoice } from "@/components/AuraMaxVoice";
 import { AuraMaxReminders } from "@/components/AuraMaxReminders";
@@ -384,7 +383,7 @@ async function api(body: object) {
 
 const MAX_NAV = [
   { id: "chat", label: "Main chat", Icon: MessageCircle },
-  { id: "feed", label: "Feed", Icon: Newspaper },
+  { id: "feed", label: "Feed", Icon: MaxFeedIcon },
   { id: "ideas", label: "Ideas", Icon: Lightbulb },
   { id: "goals", label: "Goals", Icon: SquareCheck },
   { id: "library", label: "Library", Icon: MaxLibraryIcon },
@@ -1626,6 +1625,12 @@ function MaxPage() {
                     </div>
                   ) : (
                     <div className="mx-welcome">
+                      <p className="mx-chat-caption">
+                        {new Date().toLocaleTimeString("en-IN", {
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                      </p>
                       <div className="mx-bubble mx-bubble-agent">
                         <h1>Hi, I’m MAX.</h1>
                         <p>

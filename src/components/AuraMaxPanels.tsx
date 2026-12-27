@@ -19,6 +19,7 @@ import {
   Layers,
   List,
   Loader2,
+  MessageCircle,
   Palette,
   Plug,
   Plus,
@@ -148,6 +149,61 @@ export function maxResultPreview(result: string): string {
     .join(" ");
   return clean(prose) || clean(result);
 }
+const postAge = (iso: string) => {
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)} h`;
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+};
+/** One task in the Feed, laid out as a post: what it is, a taste of the result, then Discuss. */
+export function MaxFeedPost({ task, onOpen }: { task: AuraMaxTask; onOpen: (id: string) => void }) {
+  const live = isActive(task.status);
+  const completed = task.plan.filter((s) => s.status === "done").length;
+  const label = employeeLabel(task.goal);
+  const body =
+    maxResultPreview(task.result ?? "") ||
+    (live
+      ? "MAX is working on this now. Open it to follow each step or change direction."
+      : task.status === "failed"
+        ? "This one needs your attention before MAX can finish it."
+        : task.status === "cancelled"
+          ? "You stopped this task."
+          : "");
+  return (
+    <article className="mx-post">
+      <span className={`mx-post-icon ${live ? "mx-live" : ""}`}>
+        {live ? (
+          <Loader2 size={17} />
+        ) : task.status === "done" ? (
+          <Check size={17} />
+        ) : (
+          <Circle size={17} />
+        )}
+      </span>
+      <div>
+        <button type="button" className="mx-post-title" onClick={() => onOpen(task.id)}>
+          {label}
+        </button>
+        {body && <p>{body}</p>}
+        {live && task.plan.length > 0 && (
+          <span className="mx-track">
+            <span style={{ width: `${(completed / task.plan.length) * 100}%` }} />
+          </span>
+        )}
+        <div className="mx-post-actions">
+          <button type="button" aria-label={`Discuss ${label}`} onClick={() => onOpen(task.id)}>
+            <MessageCircle size={18} strokeWidth={1.8} />
+            Discuss
+          </button>
+          <small>
+            {task.artifacts.length ? `${task.artifacts.length} files · ` : ""}
+            {postAge(task.updated_at)}
+          </small>
+        </div>
+      </div>
+    </article>
+  );
+}
 const statusText = (task: AuraMaxTask) =>
   task.status === "done"
     ? "Done"
@@ -264,7 +320,7 @@ export function MaxFeed({
             Working for you <span>{live.length}</span>
           </h2>
           {live.map((t) => (
-            <MaxTaskCard key={t.id} task={t} onOpen={onOpen} />
+            <MaxFeedPost key={t.id} task={t} onOpen={onOpen} />
           ))}
         </section>
       )}
@@ -272,14 +328,14 @@ export function MaxFeed({
         <section className="mx-panel-section">
           <h2>Needs your attention</h2>
           {attention.map((t) => (
-            <MaxTaskCard key={t.id} task={t} onOpen={onOpen} />
+            <MaxFeedPost key={t.id} task={t} onOpen={onOpen} />
           ))}
         </section>
       )}
       <section className="mx-panel-section">
         <h2>Fresh from MAX</h2>
         {done.length ? (
-          done.map((t) => <MaxTaskCard key={t.id} task={t} onOpen={onOpen} />)
+          done.map((t) => <MaxFeedPost key={t.id} task={t} onOpen={onOpen} />)
         ) : (
           <MaxEmpty
             title={loaded ? "Your feed starts with your first task" : "Your saved feed needs an account"}
