@@ -57,13 +57,14 @@ export async function handleAlertMessage(chatId: string, text: string): Promise<
     const userId = key ? await verifyLink(start[1], key) : null;
     if (!userId) return "This link expired. Open MAX in AURA and tap “Alerts on Telegram” again.";
     await supabaseAdmin.from("max_telegram_links").upsert({ user_id: userId, chat_id: chatId, linked_at: new Date().toISOString() });
-    return "✅ MAX alerts are on. I'll message you here whenever a MAX task finishes — even when AURA is closed. Send /stop to turn them off.";
+    return "✅ This chat is linked to MAX. I'll message you here whenever a task finishes — even when the app is closed. You can also send me a task right here, in your own words. Send /stop to unlink.";
   }
   if (/^\/stop\b/.test(text.trim())) {
     await supabaseAdmin.from("max_telegram_links").delete().eq("chat_id", chatId);
-    return "MAX alerts are off.";
+    return "This chat is unlinked. MAX alerts are off.";
   }
-  return null;
+  const { taskFromChat } = await import("@/lib/maxChannel.server");
+  return taskFromChat(chatId, text);
 }
 
 /** Pushes a notification to every phone of the user through Firebase; stale phones are forgotten. */

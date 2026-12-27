@@ -4,7 +4,9 @@ import {
   decodeWorkspace,
   encodeWorkspace,
   MAX_RULE_PREFIX,
+  MAX_SECRET_LIMIT,
   MAX_WORKSPACE_PREFIX,
+  SERVER_ONLY_KINDS,
   workspaceBodySchema,
   type WorkspaceRecord,
 } from "./auraMaxWorkspace";
@@ -139,8 +141,114 @@ export async function workspaceRequest(user: RequestUser, raw: unknown): Promise
       .or(`content.like.${MAX_WORKSPACE_PREFIX}%,content.like.${MAX_RULE_PREFIX}%`);
     return error ? fail() : Response.json({ ok: true });
   }
-  if (body.op === "save" && body.record.kind === "link")
-    return Response.json({ error: "Task links are created with their task." }, { status: 400 });
+  if (body.op === "secret_save") {
+    // The value is encrypted here; the row only ever holds ciphertext.
+    const { count, error: countError } = await db
+      .from("memories")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.userId)
+      .like("content", `${MAX_WORKSPACE_PREFIX}{"kind":"secret"%`);
+    if (countError) return fail();
+    if ((count ?? 0) >= MAX_SECRET_LIMIT)
+      return Response.json(
+        { error: `You can keep up to ${MAX_SECRET_LIMIT} saved items. Delete one first.` },
+        { status: 400 },
+      );
+    const { sealText } = await import("./maxSeal.server");
+    const { data, error } = await db
+      .from("memories")
+      .insert({
+        user_id: user.userId,
+        content: encodeWorkspace({
+          kind: "secret",
+          type: body.type,
+          label: body.label,
+          site: body.site,
+          username: body.username,
+          sealed: await sealText(body.secret, user.userId),
+        }),
+      })
+      .select("id,content,created_at")
+      .single();
+    return error || !data ? fail() : Response.json({ record: decodeWorkspace(data) });
+  }
+  if (body.op === "secret_reveal") {
+    const { data, error } = await db
+      .from("memories")
+      .select("id,content,created_at")
+      .eq("user_id", user.userId)
+      .eq("id", body.id)
+      .maybeSingle();
+    if (error) return fail();
+    const row = data ? decodeWorkspace(data) : null;
+    if (row?.kind !== "secret")
+      return Response.json({ error: "That saved item was not found." }, { status: 404 });
+    const { openText } = await import("./maxSeal.server");
+    const secret = await openText(row.sealed, user.userId);
+    return secret === null
+      ? Response.json(
+          { error: "This item can no longer be read. Delete it and save it again." },
+          { status: 409 },
+        )
+      : Response.json({ secret });
+  }
+  if (body.op === "invite" || body.op === "redeem") {
+    const { inviteCode } = await import("./maxSeal.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const code = await inviteCode(user.userId);
+    const mine = encodeWorkspace({ kind: "invite", code });
+    const { data: used, error: usedError } = await db
+      .from("memories")
+      .select("id,content,created_at")
+      .eq("user_id", user.userId)
+      .like("content", `${MAX_WORKSPACE_PREFIX}{"kind":"referral"%`)
+      .limit(1);
+    if (usedError) return fail();
+    const first = used?.[0] ? decodeWorkspace(used[0]) : null;
+    const redeemed = first?.kind === "referral" ? first.code : null;
+    if (body.op === "invite") {
+      // The code is listed once so a friend's code can be checked against a real account.
+      const { data: have, error } = await db
+        .from("memories")
+        .select("id")
+        .eq("user_id", user.userId)
+        .eq("content", mine)
+        .limit(1);
+      if (error) return fail();
+      if (!have?.length) {
+        const { error: insertError } = await db
+          .from("memories")
+          .insert({ user_id: user.userId, content: mine });
+        if (insertError) return fail();
+      }
+      const { count } = await supabaseAdmin
+        .from("memories")
+        .select("id", { count: "exact", head: true })
+        .eq("content", encodeWorkspace({ kind: "referral", code }));
+      return Response.json({ code, joined: count ?? 0, redeemed });
+    }
+    if (body.code === code)
+      return Response.json({ error: "That is your own code. Share it with a friend instead." }, { status: 400 });
+    if (redeemed)
+      return Response.json({ error: "You have already used an invitation code." }, { status: 409 });
+    const { data: owners, error: ownerError } = await supabaseAdmin
+      .from("memories")
+      .select("user_id")
+      .eq("content", encodeWorkspace({ kind: "invite", code: body.code }))
+      .limit(5);
+    if (ownerError) return fail();
+    let real = false;
+    for (const row of owners ?? [])
+      if (row.user_id !== user.userId && (await inviteCode(row.user_id)) === body.code) real = true;
+    if (!real)
+      return Response.json({ error: "That code was not found. Check it and try again." }, { status: 404 });
+    const { error } = await db
+      .from("memories")
+      .insert({ user_id: user.userId, content: encodeWorkspace({ kind: "referral", code: body.code }) });
+    return error ? fail() : Response.json({ code, redeemed: body.code });
+  }
+  if (body.op === "save" && SERVER_ONLY_KINDS.includes(body.record.kind))
+    return Response.json({ error: "This item cannot be saved from here." }, { status: 400 });
   let prior: WorkspaceRecord | null = null;
   if ("id" in body && body.id) {
     const { data, error } = await db
@@ -170,6 +278,8 @@ export async function workspaceRequest(user: RequestUser, raw: unknown): Promise
         { error: "Remove the task from its conversation instead." },
         { status: 400 },
       );
+    if (prior?.kind === "invite" || prior?.kind === "referral")
+      return Response.json({ error: "Invitation codes cannot be removed." }, { status: 400 });
     if (prior?.kind === "conversation" || prior?.kind === "goal") {
       // Delete related metadata in pages, never the user's tasks/files.
       for (let batch = 0; batch < 20; batch++) {

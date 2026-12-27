@@ -56,7 +56,19 @@ export const workspaceRecordSchema = z.discriminatedUnion("kind", [
       .refine((v) => Object.keys(v).length <= 100, "Too many app permissions")
       .default({}),
     soul: z.string().max(3000).default(""),
+    feedPrompt: z.string().max(400).default(""),
   }),
+  // The three kinds below are written by the server only (see SERVER_ONLY_KINDS).
+  z.object({
+    kind: z.literal("secret"),
+    type: z.enum(["login", "traveller", "note"]),
+    label: z.string().trim().min(1).max(80),
+    site: z.string().trim().max(200),
+    username: z.string().trim().max(200),
+    sealed: z.string().min(1).max(2400),
+  }),
+  z.object({ kind: z.literal("invite"), code: z.string().regex(/^[A-Z2-9]{8}$/) }),
+  z.object({ kind: z.literal("referral"), code: z.string().regex(/^[A-Z2-9]{8}$/) }),
   z.object({
     kind: z.literal("link"),
     taskId: z.string().uuid(),
@@ -71,6 +83,11 @@ export type MaxObjective = Extract<WorkspaceRow, { kind: "goal" }>;
 export type MaxReminder = Extract<WorkspaceRow, { kind: "reminder" }>;
 export type MaxEmployeeSetup = Extract<WorkspaceRow, { kind: "employee" }>;
 export type MaxPrefs = Extract<WorkspaceRecord, { kind: "prefs" }>;
+/** A saved login or detail. `sealed` is ciphertext; only the server can open it, for its owner. */
+export type MaxSecret = Extract<WorkspaceRow, { kind: "secret" }>;
+/** Records a screen may never write directly: the server encrypts, issues or checks them. */
+export const SERVER_ONLY_KINDS: readonly WorkspaceRecord["kind"][] = ["link", "secret", "invite", "referral"];
+export const MAX_SECRET_LIMIT = 50;
 export type MaxTheme = MaxPrefs["theme"];
 /** One row per account: the agent's name, chat colour, alerts, reactions and liked posts. */
 export const DEFAULT_MAX_PREFS: MaxPrefs = {
@@ -86,7 +103,11 @@ export const DEFAULT_MAX_PREFS: MaxPrefs = {
   askAlways: false,
   appPerms: {},
   soul: "",
+  feedPrompt: "",
 };
+/** What the morning brief asks for until the owner rewrites it. */
+export const DEFAULT_FEED_PROMPT =
+  "Bring together today's calendar, the emails that need me and my next steps in one short brief";
 export type MaxAppPerm = MaxPrefs["appPerms"][string];
 export const DEFAULT_APP_PERM: MaxAppPerm = { read: "allow", write: "ask" };
 /** What a task may do in one connected app. "Always ask" stops background tasks reading any app;
@@ -159,6 +180,17 @@ export const workspaceBodySchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("delete"), id: z.string().uuid() }),
   z.object({ op: z.literal("reset"), confirm: z.literal("RESET") }),
   z.object({
+    op: z.literal("secret_save"),
+    type: z.enum(["login", "traveller", "note"]),
+    label: z.string().trim().min(1).max(80),
+    site: z.string().trim().max(200).default(""),
+    username: z.string().trim().max(200).default(""),
+    secret: z.string().min(1).max(500),
+  }),
+  z.object({ op: z.literal("secret_reveal"), id: z.string().uuid() }),
+  z.object({ op: z.literal("invite") }),
+  z.object({ op: z.literal("redeem"), code: z.string().trim().toUpperCase().regex(/^[A-Z2-9]{8}$/) }),
+  z.object({
     op: z.literal("rule"),
     id: z.string().uuid().optional(),
     text: z.string().trim().min(1).max(1000),
@@ -215,11 +247,16 @@ export function conversationTasks(
 export function goalTasks(tasks: AuraMaxTask[], links: MaxTaskLink[], goalId: string) {
   return tasks.filter((t) => taskLink(t, tasks, links)?.goalId === goalId);
 }
+export const MAX_UPLOAD_STEP = "your-upload";
 export function libraryFiles(tasks: AuraMaxTask[], query: string, type: string) {
   const seen = new Set<string>();
   const entries: { task: AuraMaxTask; file: MaxArtifact }[] = [];
   for (const task of tasks)
-    for (const file of task.artifacts ?? []) {
+    for (const file of [
+      ...(task.artifacts ?? []),
+      // Files the owner attached sit beside the ones MAX made.
+      ...(task.inputs ?? []).map((f) => ({ ...f, step: MAX_UPLOAD_STEP })),
+    ]) {
       if (seen.has(file.path)) continue;
       seen.add(file.path);
       const category = file.mime.startsWith("image/")

@@ -1,3 +1,5 @@
 - MAX personal settings live in one owner-scoped `prefs` workspace record, written one save at a time — no new table, no duplicate rows.
 - MAX connector permissions (`appPerms`, `askAlways` in the `prefs` record) are applied on the server in maxApps.server.ts via `appAllowed` — a screen setting alone would not stop a background task. Changes never get an "Allow": they always wait for approval.
 - The MAX connector list (auraMaxCatalog.ts) mirrors Muse's; an app MAX has no working link for carries `setup` and is never offered as a working connection.
+- MAX `secret`, `invite` and `referral` workspace records are written only by the server (SERVER_ONLY_KINDS): saved logins are sealed in maxSeal.server.ts and opened only for their owner, and invitation codes are derived per account — a screen could otherwise store plain passwords or claim another account's code. MAX never types a saved login into a website itself.
+- A linked Telegram chat starts MAX tasks through maxChannel.server.ts with the same plan, daily and three-at-a-time limits as the app; an unlinked chat gets no reply, because the same bot also serves admin approvals.

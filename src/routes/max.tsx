@@ -12,6 +12,8 @@ import {
   MaxTaskCard,
 } from "@/components/AuraMaxPanels";
 import {
+  DEFAULT_FEED_PROMPT,
+  type MaxSecret,
   conversationTasks,
   conversationParent,
   taskLink,
@@ -1984,7 +1986,9 @@ function MaxPage() {
                     likes={prefs.likes}
                     onLike={(id) => void savePrefs(withLike(prefs, id))}
                     onOpen={openTask}
-                    onBrief={() => pickIdea(IDEAS[3]?.g ?? "")}
+                    onBrief={() => pickIdea(prefs.feedPrompt.trim() || DEFAULT_FEED_PROMPT)}
+                    prompt={prefs.feedPrompt}
+                    onPrompt={(text) => savePrefs({ ...prefs, feedPrompt: text })}
                   />
                   <AuraMaxReminders
                     reminders={records.filter((r): r is MaxReminder => r.kind === "reminder")}
@@ -2278,6 +2282,11 @@ function MaxPage() {
         onInvite={() => setInviteOpen(true)}
         onImport={importMemory}
         onReset={resetMax}
+        secrets={records.filter((r): r is MaxSecret => r.kind === "secret")}
+        call={workspace}
+        onRecord={(record) => setRecords((r) => [record, ...r.filter((x) => x.id !== record.id)])}
+        onDeleteRecord={deleteRecord}
+        alerts={async (op) => (await api({ action: "alerts", op })).json()}
         onSignOut={() => {
           void supabase.auth.signOut().then(() => {
             window.location.href = "/";

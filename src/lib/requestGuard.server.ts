@@ -34,6 +34,8 @@ export function capHistory<T extends { content?: unknown }>(messages: T[], maxMe
 const ADMIN_EMAILS = ["justdeepak000@gmail.com"];
 
 /** True only when the bearer token belongs to a signed-in admin (validated with the auth server). */
+export const isAdminEmail = (email: string | null | undefined) =>
+  ADMIN_EMAILS.includes((email ?? "").toLowerCase());
 export async function isAdminRequest(request: Request): Promise<boolean> {
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return false;

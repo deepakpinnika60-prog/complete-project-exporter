@@ -36,7 +36,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Switch } from "@/components/ui/switch";
 import { AuraMaxBrand } from "@/components/AuraMaxBrand";
 import { shareUrl } from "@/lib/siteUrl";
-import type { MaxPrefs, MaxTheme } from "@/lib/auraMaxWorkspace";
+import type { MaxPrefs, MaxSecret, MaxTheme, WorkspaceRow } from "@/lib/auraMaxWorkspace";
+import {
+  MaxChannels,
+  MaxCredentials,
+  MaxReferral,
+  type MaxWorkspaceCall,
+} from "@/components/AuraMaxVault";
 
 /** Chat colours people can pick: the bubble behind their own messages and the text on it. */
 export const MAX_THEMES: { id: MaxTheme; label: string; bubble: string; ink: string }[] = [
@@ -156,7 +162,17 @@ export function MaxSettings({
   onInvite,
   onImport,
   onReset,
+  secrets,
+  call,
+  onRecord,
+  onDeleteRecord,
+  alerts,
 }: {
+  secrets: MaxSecret[];
+  call: MaxWorkspaceCall;
+  onRecord: (record: WorkspaceRow) => void;
+  onDeleteRecord: (id: string) => Promise<boolean>;
+  alerts: (op: "status" | "link" | "off") => Promise<{ on?: boolean; url?: string; error?: string }>;
   weekTasks: number;
   onInvite: () => void;
   onImport: (text: string) => Promise<number>;
@@ -354,61 +370,16 @@ export function MaxSettings({
             </>
           )}
           {page === "credentials" && (
-            <>
-              <div className="mx-set-hero">
-                <span>
-                  <KeyRound size={26} strokeWidth={1.8} />
-                </span>
-                <strong>Secure credentials store</strong>
-                <p>Passwords and traveller details for {prefs.agentName} to use for you.</p>
-              </div>
-              <span className="mx-set-caption">Saved info</span>
-              <div className="mx-set-card">
-                <div className="mx-set-row mx-set-account">
-                  <Lock size={21} strokeWidth={1.8} />
-                  <span>
-                    Nothing saved
-                    <em>Saving passwords isn't available on this account yet.</em>
-                  </span>
-                </div>
-              </div>
-              <p className="mx-set-note">
-                When a website needs a sign-in, a code or a card, you take over {prefs.agentName}'s
-                browser and type it yourself. {prefs.agentName} never sees or keeps it.
-              </p>
-            </>
+            <MaxCredentials
+              name={prefs.agentName}
+              secrets={secrets}
+              call={call}
+              onSaved={onRecord}
+              onDelete={onDeleteRecord}
+            />
           )}
-          {page === "channels" && (
-            <>
-              <div className="mx-set-card">
-                <div className="mx-set-row mx-set-account">
-                  <MessageCircle size={21} strokeWidth={1.8} />
-                  <span>
-                    WhatsApp
-                    <em>Not available yet</em>
-                  </span>
-                </div>
-              </div>
-              <p className="mx-set-note">
-                Chatting with {prefs.agentName} from other messaging apps isn't available yet. Your
-                chats live here, in MAX, on every device you sign in on.
-              </p>
-            </>
-          )}
-          {page === "referral" && (
-            <>
-              <div className="mx-set-hero">
-                <span>
-                  <Gift size={26} strokeWidth={1.8} />
-                </span>
-                <strong>Invitation codes</strong>
-                <p>MAX doesn't use invitation codes or tokens, so there is nothing to redeem.</p>
-              </div>
-              <div className="mx-set-card">
-                <Row label="Invite a friend with your link" onClick={leave(onInvite)} />
-              </div>
-            </>
-          )}
+          {page === "channels" && <MaxChannels name={prefs.agentName} alerts={alerts} />}
+          {page === "referral" && <MaxReferral call={call} onInvite={leave(onInvite)} />}
           {page === "help" && (
             <>
               <div className="mx-set-card">

@@ -44,7 +44,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import { AuraMaxBrand } from "./AuraMaxBrand";
+import { AuraMaxBrand, MaxDancer } from "./AuraMaxBrand";
 import { MaxBubble } from "./AuraMaxSettings";
 import { MaxSelfPanel } from "./MaxSelfPanel";
 import { ApprovalQueue } from "./MaxEmployees";
@@ -52,7 +52,9 @@ import { splitHandoffs, employeeLabel } from "@/lib/maxEmployees";
 import { isActive } from "@/lib/maxCore";
 import {
   goalTasks,
+  DEFAULT_FEED_PROMPT,
   DEFAULT_MAX_SOUL,
+  MAX_UPLOAD_STEP,
   libraryFiles,
   type AuraMaxTask,
   type MaxObjective,
@@ -328,9 +330,14 @@ export function MaxFeed({
   loaded,
   likes,
   onLike,
+  prompt,
+  onPrompt,
 }: {
   likes?: string[];
   onLike?: (id: string) => void;
+  /** What the brief asks for, and how the owner rewrites it. */
+  prompt?: string;
+  onPrompt?: (text: string) => Promise<boolean>;
   tasks: AuraMaxTask[];
   onOpen: (id: string) => void;
   onBrief: () => void;
@@ -340,13 +347,58 @@ export function MaxFeed({
   loaded: boolean;
 }) {
   const { live, done, attention, upcoming, objectives } = maxFeedPulse(tasks, goals, links, new Date());
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const brief = prompt?.trim() || DEFAULT_FEED_PROMPT;
   return (
     <>
       <MaxSectionTitle title="Feed" />
       <div className="mx-card mx-brief-card">
         <h2>Your morning, sorted.</h2>
-        <p>Ask MAX to bring together your calendar, important email and next steps.</p>
-        <Button onClick={onBrief}>Create my brief</Button>
+        {draft === null ? (
+          <>
+            <p>{brief}</p>
+            <div className="mx-brief-actions">
+              <Button onClick={onBrief}>Create my brief</Button>
+              {onPrompt && (
+                <Button variant="secondary" aria-label="Edit feed prompt" onClick={() => setDraft(brief)}>
+                  Edit
+                </Button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <textarea
+              aria-label="Feed prompt"
+              rows={3}
+              maxLength={400}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="What should your brief cover?"
+            />
+            <div className="mx-brief-actions">
+              <Button
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  try {
+                    const text = draft.trim();
+                    if (await onPrompt?.(text === DEFAULT_FEED_PROMPT ? "" : text)) setDraft(null);
+                    else toast.error("Couldn't save your feed prompt. Try again.");
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+              >
+                Save
+              </Button>
+              <Button variant="secondary" onClick={() => setDraft(null)}>
+                Cancel
+              </Button>
+            </div>
+          </>
+        )}
       </div>
       <div className="mx-feed-stats">
         {[
@@ -408,6 +460,15 @@ export function MaxFeed({
     </>
   );
 }
+/** Starting points offered when a goal is created from a category. */
+const GOAL_IDEAS: Record<string, string[]> = {
+  Health: ["Walk 8,000 steps a day", "Sleep 7 hours a night", "Cook at home five days a week"],
+  Relationships: ["Call family every Sunday", "Plan one outing with friends a month", "Remember every birthday"],
+  Finance: ["Save 20% of my income", "Clear my credit card dues", "Track every expense for 3 months"],
+  Career: ["Get ready for a promotion", "Learn a new skill in 90 days", "Update my resume and portfolio"],
+  Interests: ["Read 12 books this year", "Learn to play the guitar", "Plan a trip I keep postponing"],
+  Productivity: ["Reach inbox zero every Friday", "Plan each week on Sunday", "Finish one side project"],
+};
 export function MaxGoals({
   goals,
   tasks,
@@ -430,7 +491,9 @@ export function MaxGoals({
   const [notes, setNotes] = useState("");
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
+  const [category, setCategory] = useState<string | null>(null);
   function edit(g: MaxObjective | null) {
+    setCategory(null);
     setEditing(g);
     setTitle(g?.title ?? "");
     setNotes(g?.notes ?? "");
@@ -556,7 +619,7 @@ export function MaxGoals({
             key={name}
             onClick={() => {
               edit(null);
-              setTitle(`${name} goal`);
+              setCategory(name);
             }}
           >
             <Icon size={22} strokeWidth={1.7} />
@@ -582,6 +645,15 @@ export function MaxGoals({
             Saved privately in your MAX workspace. A date is a target, not a guaranteed
             notification.
           </DialogDescription>
+          {!editing && category && (
+            <div className="mx-goal-ideas" aria-label={`${category} goal ideas`}>
+              {(GOAL_IDEAS[category] ?? []).map((idea) => (
+                <button type="button" key={idea} aria-pressed={title === idea} onClick={() => setTitle(idea)}>
+                  {idea}
+                </button>
+              ))}
+            </div>
+          )}
           <label className="mx-field">
             Goal title
             <input
@@ -852,6 +924,7 @@ export function MaxLibrary({
               <h3>{file.name}</h3>
               <p>{employeeLabel(task.goal)}</p>
               <small>
+                {file.step === MAX_UPLOAD_STEP ? "Your upload · " : ""}
                 {Math.max(1, Math.round(file.size / 1024))} KB ·{" "}
                 {new Date(task.created_at).toLocaleDateString("en-IN", {
                   day: "numeric",
@@ -1007,7 +1080,7 @@ export function MaxStatusHub({
             </button>
           )}
           <span className="mx-avatar-bg" style={avatarBg ? { background: avatarBg } : undefined}>
-            <AuraMaxBrand size={96} />
+            <MaxDancer size={96} name={name} />
           </span>
           {draftName === null ? (
             <strong>

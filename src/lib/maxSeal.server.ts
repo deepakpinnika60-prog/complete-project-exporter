@@ -29,3 +29,37 @@ export async function openSession(sealed: string, uid: string): Promise<SealedSe
     return { endpoint: o.endpoint, url: String(o.url ?? ""), history: Array.isArray(o.history) ? o.history.map(String).slice(-12) : [] };
   } catch { return null; }
 }
+
+function secretBase() {
+  const base = process.env["MAX_SEAL_SECRET"] || process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
+  if (!base) throw new Error("seal key missing");
+  return base;
+}
+async function vaultKey() {
+  const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`aura-max-vault:${secretBase()}`));
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+/** Encrypts something the owner saved in MAX's credentials store. Only ciphertext is stored; the key never leaves the server. */
+export async function sealText(text: string, uid: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new TextEncoder().encode(JSON.stringify({ v: text, uid }));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await vaultKey(), data));
+  return `${b64(iv)}.${b64(ct)}`;
+}
+/** Null when tampered, unreadable or saved by another account. */
+export async function openText(sealed: string, uid: string): Promise<string | null> {
+  try {
+    const [iv, ct] = sealed.split(".");
+    if (!iv || !ct) return null;
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(iv) }, await vaultKey(), unb64(ct));
+    const o = JSON.parse(new TextDecoder().decode(pt)) as { v?: unknown; uid?: unknown };
+    return o.uid === uid && typeof o.v === "string" ? o.v : null;
+  } catch { return null; }
+}
+const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** Each account's invitation code: always the same for one account, and it cannot be made up for another. */
+export async function inviteCode(uid: string): Promise<string> {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(`aura-max-invite:${secretBase()}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(uid)));
+  return Array.from(sig.slice(0, 8)).map((b) => CODE_LETTERS[b % 32]).join("");
+}

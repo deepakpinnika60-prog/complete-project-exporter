@@ -1,3 +1,5 @@
+import { useRef, useState } from "react";
+
 /** MAX's own agent avatar, drawn in code so it stays sharp at every size on every MAX surface. */
 export function AuraMaxBrand({ size = 40, className = "" }: { size?: number; className?: string }) {
   return (
@@ -87,5 +89,25 @@ export function MaxFeedIcon({
       <rect x="10" y="7.5" width="3.5" height="3.5" rx=".6" />
       <path d="M16.5 8.5h.5M10 14.5h7M10 17h4.5" />
     </svg>
+  );
+}
+
+/** The agent on its profile: tap it and it does one of three short dance moves. */
+export function MaxDancer({ size = 96, name = "MAX" }: { size?: number; name?: string }) {
+  const [move, setMove] = useState(0);
+  const last = useRef(0);
+  return (
+    <button
+      type="button"
+      className={`mx-dancer ${move ? `mx-dance-${move}` : ""}`}
+      aria-label={`Make ${name} dance`}
+      onClick={() => {
+        last.current = (last.current % 3) + 1;
+        setMove(last.current);
+      }}
+      onAnimationEnd={() => setMove(0)}
+    >
+      <AuraMaxBrand size={size} />
+    </button>
   );
 }

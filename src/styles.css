@@ -1843,3 +1843,36 @@ html.mx-dark .max-workspace .mx-badge.mx-success {background:#173323;color:#6fd2
 html.mx-dark .max-workspace .mx-set-danger {color:#ff6b6b;}
 html.mx-dark .max-workspace .mx-perm-row .mx-segment button[aria-pressed=true] {background:var(--foreground);color:var(--background);}
 .max-workspace .mx-agent-status>span.mx-avatar-bg, .max-workspace .mx-hub-head>span.mx-avatar-bg {margin:0;padding:0;box-shadow:none;gap:0;}
+
+/* MAX: credentials store, channels, invitation codes, feed prompt, goal ideas, avatar dance */
+.max-workspace .mx-vault-item {border-bottom:1px solid var(--border);}
+.max-workspace .mx-vault-item:last-child {border-bottom:0;}
+.max-workspace .mx-vault-item .mx-set-row {border-bottom:0;}
+.max-workspace .mx-vault-btn {display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:50%;background:var(--mx-bubble);color:var(--foreground);}
+.max-workspace .mx-vault-btn:disabled {opacity:.5;}
+.max-workspace .mx-vault-value {display:flex;align-items:center;gap:10px;margin:0 0 12px 34px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--mx-bubble);}
+.max-workspace .mx-vault-value code {flex:1;min-width:0;font-size:15px;overflow-wrap:anywhere;user-select:all;}
+.max-workspace .mx-set-form button.mx-set-quiet {background:none;color:var(--muted-foreground);min-height:36px;font-weight:500;}
+.max-workspace .mx-set-form .mx-segment {display:flex;gap:4px;padding:3px;border-radius:999px;background:var(--mx-bubble);}
+.max-workspace .mx-set-form .mx-segment button {flex:1;min-height:34px;background:none;color:var(--foreground);font-size:14px;font-weight:500;}
+.max-workspace .mx-set-form .mx-segment button[aria-pressed="true"] {background:var(--card);box-shadow:var(--mx-ring);}
+.max-workspace .mx-set-pill {display:inline-flex;align-items:center;justify-content:center;min-width:84px;height:34px;padding:0 14px;flex-shrink:0;border-radius:999px;background:var(--mx-bubble);color:var(--foreground);font-size:14px;font-weight:600;}
+.max-workspace .mx-set-pill-on {background:var(--primary);color:var(--primary-foreground);}
+.max-workspace .mx-set-pill:disabled {opacity:.6;}
+.max-workspace .mx-set-note a {color:var(--primary);text-decoration:underline;}
+.max-workspace .mx-code {font-size:20px;font-weight:600;letter-spacing:.14em;font-variant-numeric:tabular-nums;}
+.max-workspace .mx-brief-card textarea {width:100%;margin:8px 0 14px;padding:10px 12px;border-radius:12px;background:var(--mx-bubble);font-size:15px;line-height:1.45;outline:none;resize:vertical;}
+.max-workspace .mx-brief-actions {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;}
+.max-workspace .mx-brief-actions button:last-child:not(:first-child) {width:auto;padding:0 20px;}
+.max-workspace .mx-goal-ideas {display:flex;flex-wrap:wrap;gap:8px;}
+.max-workspace .mx-goal-ideas button {padding:8px 13px;border-radius:999px;background:var(--mx-bubble);color:var(--foreground);font-size:14px;line-height:1.2;text-align:left;}
+.max-workspace .mx-goal-ideas button[aria-pressed="true"] {background:var(--primary);color:var(--primary-foreground);}
+.max-workspace .mx-dancer {display:grid;place-items:center;border-radius:50%;background:none;transform-origin:50% 90%;}
+.max-workspace .mx-dance-1 {animation:mx-dance-bounce .9s ease-in-out;}
+.max-workspace .mx-dance-2 {animation:mx-dance-sway 1s ease-in-out;}
+.max-workspace .mx-dance-3 {animation:mx-dance-spin 1s ease-in-out;}
+@keyframes mx-dance-bounce {0%,100%{transform:translateY(0) scale(1);}20%{transform:translateY(-14px) scale(1.04,.97);}40%{transform:translateY(0) scale(.97,1.04);}60%{transform:translateY(-9px);}80%{transform:translateY(0);}}
+@keyframes mx-dance-sway {0%,100%{transform:rotate(0);}20%{transform:rotate(-14deg);}40%{transform:rotate(12deg);}60%{transform:rotate(-9deg);}80%{transform:rotate(6deg);}}
+@keyframes mx-dance-spin {0%{transform:rotate(0) scale(1);}50%{transform:rotate(180deg) scale(1.08);}100%{transform:rotate(360deg) scale(1);}}
+@media (prefers-reduced-motion: reduce) {.max-workspace .mx-dancer {animation:none;}}
+.max-workspace .mx-set-title.mx-set-sub {padding:0 48px;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
