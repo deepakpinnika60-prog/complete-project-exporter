@@ -19,8 +19,10 @@ export const Route = createFileRoute("/api/public/cron/max-tasks")({
         const { data: rows } = await supabaseAdmin.from("max_tasks").select("id")
           .in("status", ["queued", "running"]).or(`lease_until.is.null,lease_until.lt.${now}`)
           .order("updated_at", { ascending: true }).limit(3);
-        const results = await Promise.allSettled((rows ?? []).map((r) => advanceMaxTask(r.id)));
-        return Response.json({ reminders, repeats, picked: rows?.length ?? 0, advanced: results.filter((r) => r.status === "fulfilled").length });
+        // With the app closed nothing else moves a task, so each one keeps going for the length of this wake-up.
+        const { advanceForAWhile } = await import("@/lib/maxBackground");
+        const work = await advanceForAWhile((rows ?? []).map((r) => r.id), advanceMaxTask, 25_000);
+        return Response.json({ reminders, repeats, picked: rows?.length ?? 0, advanced: work.steps, finished: work.finished });
       },
     },
   },

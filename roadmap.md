@@ -2,7 +2,7 @@
 ## MAX remaining Muse items (27 Dec, latest)
 - [x] Secure credentials store (encrypted, owner-only show/copy/delete), Telegram messaging channel (link, unlink, send a task from the chat), invitation codes (own code, redeem once), editable Feed prompt, uploads in Library, goal ideas per category, avatar dance. Rules tested; screens checked in the test browser on phone with sample data.
 - [ ] Telegram messages reach this copy only when the bot's address points here: it currently points at auramax.space. Owner decides (connect that domain to this project, or repoint the bot).
-- [ ] Background running with the app closed needs the max-tasks schedule; none exists on this backend. Created only after the owner confirms.
+- [x] Background running with the app closed: owner confirmed; the max-tasks job runs every 3 minutes and each wake-up keeps a task going for several steps. A real task finishing with the app closed is not yet observed (no account to start one).
 - [ ] Real-account check: this backend has 2 accounts and no MAX tasks or saved items yet; signing in as the owner is not possible from here.
 - [ ] Wallet cards, WhatsApp, and Meta / Outlook / Spotify and similar connectors need the owner's registrations with those companies.
 ## Restore normal account entry before source transfer (26 Dec)
