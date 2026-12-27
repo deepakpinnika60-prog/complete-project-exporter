@@ -384,7 +384,7 @@ export function MaxFeed({
     <>
       <MaxSectionTitle title="Feed" />
       <div className="mx-card mx-brief-card">
-        <h2>Your morning, sorted.</h2>
+        <h2>Today at a glance</h2>
         {draft === null ? (
           <>
             <p>{brief}</p>
@@ -448,20 +448,20 @@ export function MaxFeed({
       </div>
       {!loaded && <p className="mx-footnote" role="status">Saved activity isn't available yet. Counts are not a claim that your workspace is empty.</p>}
       {objectives.length > 0 && <section className="mx-panel-section" aria-label="Goals needing attention">
-        <h2>Keep your goals moving</h2>
+        <h2>Goals due</h2>
         {objectives.map(({ goal, overdue, tasks: linked }) => <div className="mx-upcoming" key={goal.id}>
           <Target size={20} /><div><strong>{goal.title}</strong><small>{overdue ? "Past target date" : "Target today"} · {goal.target} · {linked.filter((t) => t.status === "done").length} completed linked tasks · goal completion is your decision</small></div>
           <Button variant="ghost" onClick={onGoals}>Review goal<ArrowRight size={15} /></Button>
         </div>)}
       </section>}
       {upcoming.length > 0 && <section className="mx-panel-section" aria-label="Scheduled work">
-        <h2>Coming back for you</h2>
-        {upcoming.map((t) => <div className="mx-upcoming" key={t.id}><CalendarDays size={20} /><div><strong>{employeeLabel(t.goal)}</strong><small>{t.repeat} · {new Date(t.next_run_at ?? "").toLocaleString()} · requires active Cloud</small></div><Button variant="ghost" aria-label={`Review scheduled task ${employeeLabel(t.goal)}`} onClick={() => onOpen(t.id)}>Review<ArrowRight size={15} /></Button></div>)}
+        <h2>Scheduled</h2>
+        {upcoming.map((t) => <div className="mx-upcoming" key={t.id}><CalendarDays size={20} /><div><strong>{employeeLabel(t.goal)}</strong><small>{t.repeat}{t.next_run_at ? ` · ${new Date(t.next_run_at).toLocaleString()}` : ""}</small></div><Button variant="ghost" aria-label={`Review scheduled task ${employeeLabel(t.goal)}`} onClick={() => onOpen(t.id)}>Review<ArrowRight size={15} /></Button></div>)}
       </section>}
       {live.length > 0 && (
         <section className="mx-panel-section">
           <h2>
-            Working for you <span>{live.length}</span>
+            In progress <span>{live.length}</span>
           </h2>
           {live.map((t) => (
             <MaxFeedPost key={t.id} task={t} onOpen={onOpen} liked={likes?.includes(t.id)} onLike={onLike} />
@@ -470,20 +470,20 @@ export function MaxFeed({
       )}
       {attention.length > 0 && (
         <section className="mx-panel-section">
-          <h2>Needs your attention</h2>
+          <h2>Waiting on you</h2>
           {attention.map((t) => (
             <MaxFeedPost key={t.id} task={t} onOpen={onOpen} liked={likes?.includes(t.id)} onLike={onLike} />
           ))}
         </section>
       )}
       <section className="mx-panel-section">
-        <h2>Fresh from MAX</h2>
+        <h2>Finished work</h2>
         {done.length ? (
           done.map((t) => <MaxFeedPost key={t.id} task={t} onOpen={onOpen} liked={likes?.includes(t.id)} onLike={onLike} />)
         ) : (
           <MaxEmpty
             title={loaded ? "Your feed starts with your first task" : "Your saved feed needs an account"}
-            text={loaded ? "Finished work appears here. A morning brief runs only when you ask or schedule it." : "Sign in with a verified account when Cloud is active to load your saved work. Nothing has been removed."}
+            text={loaded ? "Finished work appears here. A morning brief runs only when you ask or schedule it." : "Sign in to load your saved work. Nothing has been removed."}
           />
         )}
       </section>

@@ -1,4 +1,8 @@
 # Current completion tasks
+## MAX own look: warm terracotta (27 Dec, latest)
+- [x] MAX no longer looks like a Muse copy: cream paper, espresso ink, terracotta accent, serif titles, squared controls, labelled bottom bar, name beside the avatar, tailed bubbles, warm dark mode; Feed and welcome wording rewritten; Clay is the default chat colour. Features unchanged.
+- [x] Fixes found on the way: welcome used "MAX" after a rename, outdated "Cloud is active" / "website password" messages, bullets outside result cards, black chat colour invisible in dark mode, theme preview ignored the chosen colour, browser bar colour.
+- [x] Checked on phone and desktop, light and dark, with sample data in the test browser; MAX tests pass. Not checked with the owner's real account.
 ## MAX voice call like Muse (27 Dec, latest)
 - [x] Phone button: first-time setup screen, then calls start on the tap; floating call beside the chat, full screen or voice only; live avatar that listens, thinks and talks; MAX starts tasks during the call; goodbye hangs up; the words stay in the chat; voice and Live avatar in Settings; call continues across MAX tabs. Main chat now shows the newest message at the bottom.
 - [x] Simulated call checked end to end on phone and desktop; the real voice service accepted the new call setup. A real spoken call from the owner's account is not yet made.

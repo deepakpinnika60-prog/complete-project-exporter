@@ -62,12 +62,12 @@ export function AuraMaxReminders({
         </Button>
       </div>
       <p className="mx-footnote">
-        Saved privately in Lovable Cloud. Times use your device's timezone. Due reminders appear
+        Saved privately to your account. Times use your device's timezone. Due reminders appear
         here and in Feed; no email or phone push is promised.
       </p>
       {!signedIn && (
         <p className="mx-connector-notice">
-          Sign in with a verified account when Cloud is active to save reminders.
+          Sign in to save reminders.
         </p>
       )}
       {sorted.map((r) => (

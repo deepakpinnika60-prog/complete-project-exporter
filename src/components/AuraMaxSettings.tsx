@@ -60,14 +60,15 @@ import {
 
 /** Chat colours people can pick: the bubble behind their own messages and the text on it. */
 export const MAX_THEMES: { id: MaxTheme; label: string; bubble: string; ink: string }[] = [
+  { id: "clay", label: "Clay", bubble: "#f6d9c8", ink: "#2a1a12" },
+  { id: "sand", label: "Sand", bubble: "#e9dfcf", ink: "#221a12" },
+  { id: "peach", label: "Peach", bubble: "#fbdcb8", ink: "#2a1a12" },
   { id: "blue", label: "Blue", bubble: "#cfe0fc", ink: "#101114" },
   { id: "sky", label: "Sky", bubble: "#d6ecff", ink: "#101114" },
   { id: "black", label: "Black", bubble: "#16171a", ink: "#ffffff" },
-  { id: "sand", label: "Sand", bubble: "#e6ddd0", ink: "#101114" },
   { id: "periwinkle", label: "Periwinkle", bubble: "#c5d3ff", ink: "#101114" },
   { id: "lilac", label: "Lilac", bubble: "#dccdf5", ink: "#101114" },
   { id: "pink", label: "Pink", bubble: "#f7cbe6", ink: "#101114" },
-  { id: "peach", label: "Peach", bubble: "#fbd9b5", ink: "#101114" },
 ];
 /** The colour behind the agent's avatar. */
 export const MAX_AVATAR_BG: { id: MaxPrefs["avatarBg"]; label: string; color: string }[] = [
@@ -558,7 +559,11 @@ export function MaxSettings({
           )}
           {page === "appearance" && (
             <>
-              <div className="mx-set-preview" aria-hidden="true">
+              <div
+                className="mx-set-preview"
+                aria-hidden="true"
+                style={{ borderColor: maxTheme(prefs.theme).bubble }}
+              >
                 <span className="mx-avatar-bg" style={{ background: maxAvatarBg(prefs.avatarBg) }}>
                   <AuraMaxBrand size={MAX_AVATAR_PX[prefs.avatarSize] - 14} />
                 </span>

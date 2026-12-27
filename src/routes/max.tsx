@@ -170,7 +170,8 @@ export const Route = createFileRoute("/max")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "theme-color", content: "#090909" },
+      { name: "theme-color", content: "#f7f3ee", media: "(prefers-color-scheme: light)" },
+      { name: "theme-color", content: "#171310", media: "(prefers-color-scheme: dark)" },
       { name: "apple-mobile-web-app-title", content: "MAX" },
     ],
     links: [
@@ -873,7 +874,7 @@ function MaxPage() {
         }
         const name =
           f.name
-            .replace(/[^\w .\-]+/g, "_")
+            .replace(/[^\w .-]+/g, "_")
             .replace(/^[^\w]+/, "")
             .slice(-80) || "file.txt";
         const path = `${uid}/inputs/${crypto.randomUUID()}-${name}`;
@@ -1671,7 +1672,12 @@ function MaxPage() {
             <span className="mx-avatar-bg" style={{ background: maxAvatarBg(prefs.avatarBg) }}>
               <AuraMaxBrand size={MAX_AVATAR_PX[prefs.avatarSize]} />
             </span>
-            <span>{agentName} {active.length > 0 && <small>{active.length} working</small>}</span>
+            <span>
+              {agentName}
+              <small className={active.length > 0 ? "mx-busy" : undefined}>
+                {active.length > 0 ? `${active.length} working` : "Ready"}
+              </small>
+            </span>
           </button>
           <div className="mx-header-actions">
             <Button
@@ -1894,14 +1900,14 @@ function MaxPage() {
                         })}
                       </p>
                       <div className="mx-bubble mx-bubble-agent">
-                        <h1>Hi, I’m MAX.</h1>
+                        <h1>Hi, I’m {agentName}.</h1>
                         <p>
-                          I’m your personal agent, not just a regular assistant. I can help take
-                          research, plans and projects off your plate.
+                          Hand me the research, the planning and the follow-ups. I work through
+                          them step by step and bring back something you can use.
                         </p>
                       </div>
                       <div className="mx-bubble mx-bubble-agent">
-                        <p>A few things to know about me:</p>
+                        <p>How I work:</p>
                         <ul>
                           <li>I have my own computer, so I can keep working while you’re away.</li>
                           <li>I research a question, compare sources and work through data.</li>
@@ -2344,7 +2350,7 @@ function MaxPage() {
           <DialogTitle>Create a space</DialogTitle>
           <DialogDescription>
             A space is a dedicated conversation for a topic or project. Tasks stay linked to it;
-            your working preferences remain shared. Requires a verified account and active Cloud.
+            your working preferences remain shared.
           </DialogDescription>
           <label className="mx-field">
             Space name
@@ -2417,8 +2423,7 @@ function MaxPage() {
             </p>
           </div>
           <p className="mx-footnote">
-            Uses your existing AURA account and requires internet. Account access, task storage and
-            private app connections still need active Lovable Cloud.
+            Uses your existing AURA account and requires internet.
           </p>
         </DialogContent>
       </Dialog>

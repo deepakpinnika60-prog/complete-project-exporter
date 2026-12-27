@@ -40,7 +40,7 @@ export const workspaceRecordSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("prefs"),
     agentName: z.string().trim().min(1).max(24),
-    theme: z.enum(["blue", "sky", "black", "sand", "periwinkle", "lilac", "pink", "peach"]),
+    theme: z.enum(["clay", "blue", "sky", "black", "sand", "periwinkle", "lilac", "pink", "peach"]),
     notify: z.boolean(),
     reactions: z
       .record(z.string().max(60), z.string().max(8))
@@ -118,7 +118,7 @@ export type MaxTheme = MaxPrefs["theme"];
 export const DEFAULT_MAX_PREFS: MaxPrefs = {
   kind: "prefs",
   agentName: "MAX",
-  theme: "blue",
+  theme: "clay",
   notify: false,
   reactions: {},
   likes: [],

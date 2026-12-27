@@ -74,8 +74,7 @@ export function AuraMaxBrowser({
           </p>
           {!signedIn && (
             <p role="status" className="mx-connector-notice">
-              A verified account is required to start browser tasks. The website password is not an
-              account login.
+              Sign in to start browser tasks.
             </p>
           )}
         </form>
