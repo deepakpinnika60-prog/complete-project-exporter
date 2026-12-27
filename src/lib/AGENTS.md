@@ -1,0 +1,1 @@
+- MAX personal settings live in one owner-scoped `prefs` workspace record, written one save at a time — no new table, no duplicate rows.
