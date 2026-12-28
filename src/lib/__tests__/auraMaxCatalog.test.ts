@@ -47,12 +47,16 @@ describe("MAX custom service boundaries", () => {
     for (const old of ["todoist", "intercom", "zomato", "swiggy", "vercel"])
       expect(MAX_CONNECTOR_CATALOG.find((a) => a.id === old)).toBeUndefined();
   });
-  it("offers the apps that need no registration by the owner as working connections", () => {
-    for (const id of ["exa", "deepwiki", "context7", "mslearn", "huggingface", "linear", "atlassian", "sentry", "clickup", "buffer"]) {
+  it("offers only apps whose official link lets anyone sign in, and none of the AURA plugins", () => {
+    for (const id of ["calendly", "granola", "deglaze", "withings", "peloton", "klaviyo", "paypal", "instacart", "notion", "airtable", "stripe"]) {
       const app = MAX_CONNECTOR_CATALOG.find((a) => a.id === id);
       expect(app?.url).toMatch(/^https:\/\//);
       expect(app?.setup).toBeUndefined();
     }
+    for (const id of ["exa", "deepwiki", "context7", "mslearn", "huggingface", "linear", "atlassian", "sentry", "clickup", "buffer"])
+      expect(MAX_CONNECTOR_CATALOG.find((a) => a.id === id)).toBeUndefined();
+    for (const id of ["asana", "lovable"])
+      expect(MAX_CONNECTOR_CATALOG.find((a) => a.id === id)?.setup).toBeTruthy();
   });
   it("never treats a website or Google capability as an authorized MCP account", () => {
     const rows = [
