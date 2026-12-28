@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuraLogo } from "@/components/AuraMark";
-import { appName, appReturnUrl, isAppScheme, isHandoffKey, type AppScheme } from "@/lib/appHandoff";
+import { AuraMaxBrand } from "@/components/AuraMaxBrand";
+import { MAX_APP, appName, appReturnUrl, isAppScheme, isHandoffKey, type AppScheme } from "@/lib/appHandoff";
 import { startGoogleSignIn } from "@/lib/appSignIn";
 
 export const Route = createFileRoute("/app-signin")({
@@ -47,7 +48,7 @@ function AppSignIn() {
   const google = async (ask: Ask) => {
     setBusy(true);
     try {
-      await startGoogleSignIn(`${window.location.origin}/app-signin`);
+      await startGoogleSignIn("/app-signin");
     } catch (e) {
       setView({ step: "failed", ask, message: e instanceof Error ? e.message : "Google sign-in failed. Try again." });
     }
@@ -94,8 +95,8 @@ function AppSignIn() {
   return (
     <main className="auth-light flex min-h-screen w-full flex-col items-center justify-center bg-background px-5 py-10 text-center text-foreground">
       <div className="w-full max-w-[380px]">
-        <div className="flex justify-center"><AuraLogo size={44} /></div>
-        {view.step === "loading" && <p role="status" className="mt-8 text-base text-muted-foreground">One moment…</p>}
+        <div className="flex justify-center">{"ask" in view && view.ask.app === MAX_APP ? <AuraMaxBrand size={120} /> : <AuraLogo size={44} />}</div>
+        {view.step === "loading" && <p role="status" className="mt-8 text-base text-muted-foreground">Signing you in…</p>}
         {view.step === "invalid" && (
           <>
             <h1 className="mt-8 font-serif text-3xl leading-tight">Open this from the app</h1>

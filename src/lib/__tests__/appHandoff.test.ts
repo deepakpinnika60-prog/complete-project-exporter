@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appHome, appReturnUrl, appSignInUrl, isHandoffKey, newHandoffKeys, openInApp, parseAppReturn, sealForApp } from "../appHandoff";
+import { appHome, appReturnUrl, appSignInUrl, isHandoffKey, newHandoffKeys, openInApp, parseAppReturn, rememberReturnPath, sealForApp, takeReturnPath } from "../appHandoff";
 
 describe("phone app sign-in hand-over", () => {
   it("only the app that asked can read the sign-in pass", async () => {
@@ -26,5 +26,14 @@ describe("phone app sign-in hand-over", () => {
     expect(appHome("com.neuron.max")).toBe("/max");
     expect(appHome("com.jarvis.voiceassistant")).toBe("/");
     expect(appSignInUrl("https://site.example", "com.neuron.max", "KEY")).toBe("https://site.example/app-signin?app=com.neuron.max&k=KEY");
+  });
+  it("after Google sign-in forwards only to MAX or the phone-app sign-in page, once", () => {
+    rememberReturnPath("/app-signin");
+    expect(takeReturnPath()).toBe("/app-signin");
+    expect(takeReturnPath()).toBeNull();
+    rememberReturnPath("/max");
+    expect(takeReturnPath()).toBe("/max");
+    rememberReturnPath("/admin");
+    expect(takeReturnPath()).toBeNull();
   });
 });

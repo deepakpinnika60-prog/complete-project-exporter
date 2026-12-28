@@ -28,7 +28,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AuraLogo, AuraWordmark } from "@/components/AuraMark";
 import { AuraLogin } from "@/components/AuraLogin";
-import { takeReturnPath } from "@/lib/appHandoff";
+import { MAX_APP, takeReturnPath } from "@/lib/appHandoff";
+import { inPhoneApp } from "@/lib/appSignIn";
 import { AdminPage } from "./admin";
 import { IntelligentBlock, IntelligentPending, hasIntelligent, splitIntelligent } from "@/components/IntelligentUI";
 import { encodeWav } from "@/lib/wav";
@@ -573,6 +574,8 @@ function JarvisPage() {
         // Came here from MAX to sign in: go back to MAX instead of staying on AURA.
         const back = takeReturnPath();
         if (back) { window.location.replace(back); return; }
+        // The MAX phone app is MAX only: a signed-in person never stays on the AURA screen there.
+        if (inPhoneApp()) void import("@capacitor/app").then(({ App }) => App.getInfo()).then(({ id }) => { if (id === MAX_APP) window.location.replace("/max"); }).catch(() => {});
         const email = session.user.email ?? "operator";
         const meta = session.user.user_metadata as { full_name?: string; name?: string; avatar_url?: string } | undefined;
         const fromEmail = (() => {

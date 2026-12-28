@@ -2,23 +2,26 @@
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
-import { appHome, appSignInUrl, isAppScheme, newHandoffKeys, openInApp, parseAppReturn } from "@/lib/appHandoff";
+import { appHome, appSignInUrl, isAppScheme, newHandoffKeys, openInApp, parseAppReturn, rememberReturnPath } from "@/lib/appHandoff";
 
 const KEY_STORE = "aura.handoffKey";
 
 export const inPhoneApp = () => Capacitor.isNativePlatform();
 
-/** Starts Google sign-in in this browser and comes back to `returnTo` (a page on this same site). */
-export async function startGoogleSignIn(returnTo: string): Promise<void> {
+/** Starts Google sign-in in this browser and comes back to `page` on this same site. */
+export async function startGoogleSignIn(page: "/" | "/max" | "/app-signin" = "/"): Promise<void> {
+  const origin = window.location.origin;
   const host = window.location.hostname;
   const onLovableHost = host.endsWith(".lovable.app") || host.endsWith(".lovableproject.com") || host === "localhost";
   if (onLovableHost) {
-    const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: returnTo });
+    const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: page === "/" ? origin : `${origin}${page}` });
     if (result.error) throw result.error;
     return;
   }
   // Custom domain (auramax.space via Cloudflare) is not on the managed broker's list — go straight to the backend.
-  const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: returnTo } });
+  // Only the bare address is on the backend's allowed list there: come back to it and let the home page forward to `page`.
+  if (page !== "/") rememberReturnPath(page);
+  const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: origin } });
   if (error) throw error;
 }
 

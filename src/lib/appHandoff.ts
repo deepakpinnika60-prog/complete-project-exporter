@@ -68,9 +68,9 @@ export function parseAppReturn(url: string | null | undefined): string | null {
   return pass && PASS_SHAPE.test(pass) ? pass : null;
 }
 
-/** After signing in on the AURA screen, people who came from MAX go back to MAX. Only known in-app pages are allowed. */
+/** After signing in on the AURA screen, people who came from MAX or from the phone-app sign-in page go back there. Only known in-app pages are allowed. */
 const RETURN_KEY = "aura.returnTo";
-const RETURN_PAGES = ["/max"];
+const RETURN_PAGES = ["/max", "/app-signin"];
 export function rememberReturnPath(path: string) {
   try { if (RETURN_PAGES.includes(path)) sessionStorage.setItem(RETURN_KEY, path); } catch { /* storage blocked */ }
 }

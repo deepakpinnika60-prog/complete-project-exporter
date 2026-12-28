@@ -17,14 +17,14 @@ async def main():
   page.on('pageerror',lambda e:errors.append(str(e)))
   try:
    await page.goto('http://localhost:8080/max',wait_until='domcontentloaded')
-   await expect(page.get_by_role('link',name='Continue with your AURA account',exact=True)).to_be_visible()
+   await expect(page.get_by_role('link',name='Create account',exact=True)).to_be_visible()
    for width,height in [(1280,1800),(890,582),(390,844)]:
     await page.set_viewport_size({'width':width,'height':height})
-    await expect(page.get_by_role('link',name='Continue with your AURA account',exact=True)).to_be_visible()
+    await expect(page.get_by_role('link',name='Create account',exact=True)).to_be_visible()
     await expect(page.get_by_role('textbox',name='Task for MAX',exact=True)).to_have_count(0)
     assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'horizontal overflow'
     await page.screenshot(path=str(ROOT/f'normal-entry-{width}.png'))
-   await page.get_by_role('link',name='Continue with your AURA account',exact=True).click()
+   await page.get_by_role('link',name='Create account',exact=True).click()
    await expect(page.get_by_role('heading',name='Sign in to AURA',exact=True)).to_be_visible()
    await expect(page.get_by_role('button',name='Sign in with Google',exact=True)).to_be_visible()
    await ctx.route('**/auth/v1/**',lambda route:route.fulfill(status=400,json={'error':'invalid_grant','error_description':'Controlled invalid credentials'}))

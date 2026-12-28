@@ -49,7 +49,7 @@ export function AuraLogin({ initialMode = "signin" }: { initialMode?: "signin" |
     try {
       // Google does not allow sign-in inside an app's own window: the phone app hands over to the phone's browser.
       if (inPhoneApp()) await startAppGoogleSignIn();
-      else await startGoogleSignIn(window.location.origin);
+      else await startGoogleSignIn("/");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Google sign-in failed. Try again.");
     } finally {

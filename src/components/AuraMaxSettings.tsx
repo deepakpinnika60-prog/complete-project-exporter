@@ -60,7 +60,7 @@ import {
 
 /** Chat colours people can pick: the bubble behind their own messages and the text on it. */
 export const MAX_THEMES: { id: MaxTheme; label: string; bubble: string; ink: string }[] = [
-  { id: "clay", label: "Clay", bubble: "#f6d9c8", ink: "#2a1a12" },
+  { id: "clay", label: "Ice blue", bubble: "#d9e8ff", ink: "#0f1d33" },
   { id: "sand", label: "Sand", bubble: "#e9dfcf", ink: "#221a12" },
   { id: "peach", label: "Peach", bubble: "#fbdcb8", ink: "#2a1a12" },
   { id: "blue", label: "Blue", bubble: "#cfe0fc", ink: "#101114" },

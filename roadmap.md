@@ -1,4 +1,10 @@
 # Current completion tasks
+## MAX blue and white, new welcome and sign-in (28 Dec, latest)
+- [x] MAX is blue and white in light and midnight blue in dark; the owner's MAX character replaces the ember (face in small places, whole figure in large ones) and is the app, tab and phone-app icon.
+- [x] New animated MAX welcome with Google and email sign-in on the same screen; welcome, chat, Feed, Ideas, Goals, Library, menu, profile, call and settings opened on a phone-size screen in light and dark with sample data.
+- [x] Phone apps now load auramax.space (the old address no longer exists); Google sign-in on that domain returns to the bare address and is forwarded; the MAX app goes to MAX after any sign-in.
+- [ ] Not checked: a real Google sign-in and the return into the app on a real phone (needs a new APK build and the owner's account). The name Google shows on its own screen comes from the owner's Google Cloud branding, not from the app.
+- [ ] Not compared side by side with the Muse app (no Muse account here).
 ## MAX phone fixes, new character and icon (27 Dec, latest)
 - [x] Side menu no longer slides half off the phone screen on the published site (the fix now survives publishing); message box grows to fit a picked idea or goal; feed counts sit in one row; Upgrade button, spinners and the app download link fixed.
 - [x] Ideas: old Digital employees block removed. New MAX character (ember) everywhere, and the same character as app icon, tab icon and phone-app icon.

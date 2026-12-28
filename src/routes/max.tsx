@@ -1,4 +1,3 @@
-import { rememberReturnPath } from "@/lib/appHandoff";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { maxScheduledTasks } from "@/lib/auraMaxFeed";
 import { z } from "zod";
@@ -102,6 +101,7 @@ import { DictationMic } from "@/components/DictationMic";
 import { AuraMaxConnectors } from "@/components/AuraMaxConnectors";
 import { AuraMaxBrowser } from "@/components/AuraMaxBrowser";
 import { AuraMaxBrand, MaxFeedIcon, MaxLibraryIcon } from "@/components/AuraMaxBrand";
+import { AuraMaxOpening, AuraMaxWelcome } from "@/components/AuraMaxWelcome";
 import {
   MAX_AVATAR_PX,
   MaxInvite,
@@ -171,8 +171,8 @@ export const Route = createFileRoute("/max")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "theme-color", content: "#f7f3ee", media: "(prefers-color-scheme: light)" },
-      { name: "theme-color", content: "#171310", media: "(prefers-color-scheme: dark)" },
+      { name: "theme-color", content: "#f5f8fc", media: "(prefers-color-scheme: light)" },
+      { name: "theme-color", content: "#0c131f", media: "(prefers-color-scheme: dark)" },
       { name: "apple-mobile-web-app-title", content: "MAX" },
     ],
     links: [
@@ -1616,26 +1616,8 @@ function MaxPage() {
       </div>
     </>
   );
-  if (signedIn === null)
-    return (
-      <div className="max-workspace mx-signin" role="status">
-        <AuraMaxBrand size={96} />
-        <p>Opening your MAX workspace…</p>
-        <Loader2 size={18} />
-      </div>
-    );
-  if (signedIn === false)
-    return (
-      <div className="max-workspace mx-signin">
-        <AuraMaxBrand size={120} />
-        <h1>Welcome to MAX</h1>
-        <p>Your personal AI agent for research, plans and work that moves forward.</p>
-        <Link to="/" className="mx-signin-button" onClick={() => rememberReturnPath("/max")}>
-          Continue with your AURA account
-        </Link>
-        <small>One account. Your MAX tasks, kept privately.</small>
-      </div>
-    );
+  if (signedIn === null) return <AuraMaxOpening />;
+  if (signedIn === false) return <AuraMaxWelcome />;
   return (
     <div
       className="max-workspace mx-app"

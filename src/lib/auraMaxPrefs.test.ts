@@ -39,7 +39,7 @@ describe("MAX preferences", () => {
     const row = decodeWorkspace({ id: id(9), created_at: "", content: encodeWorkspace(saved) });
     expect(row).toMatchObject({ kind: "prefs", agentName: "Nova", theme: "pink" });
   });
-  it("starts new accounts on the Clay chat colour and keeps a colour saved earlier", () => {
+  it("starts new accounts on the ice blue chat colour (saved as 'clay') and keeps a colour saved earlier", () => {
     expect(DEFAULT_MAX_PREFS.theme).toBe("clay");
     expect(workspaceRecordSchema.safeParse({ ...DEFAULT_MAX_PREFS, theme: "blue" }).success).toBe(true);
   });

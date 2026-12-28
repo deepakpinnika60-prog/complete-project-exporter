@@ -13,10 +13,10 @@ describe("separate MAX Android identity", () => {
   });
   it("uses MAX's own identity and published workspace for the MAX job", async () => {
     vi.stubEnv("CAP_APP_VARIANT", "max");
-    vi.stubEnv("CAP_SERVER_URL", "https://complete-project-exporter.lovable.app/max");
+    vi.stubEnv("CAP_SERVER_URL", "https://auramax.space/max");
     const { default: config } = await import("../../../capacitor.config");
     expect(config.appId).toBe("com.neuron.max");
     expect(config.appName).toBe("MAX");
-    expect(config.server?.url).toBe("https://complete-project-exporter.lovable.app/max");
+    expect(config.server?.url).toBe("https://auramax.space/max");
   });
 });

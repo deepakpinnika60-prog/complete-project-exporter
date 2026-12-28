@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      CAP_SERVER_URL: https://complete-project-exporter.lovable.app
+      CAP_SERVER_URL: https://auramax.space
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     steps:
       - uses: actions/checkout@v5

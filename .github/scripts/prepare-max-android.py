@@ -68,7 +68,7 @@ def prepare(root: Path) -> None:
             raise ValueError("Adaptive launcher foreground missing")
         foreground.set(ANDROID + "drawable", "@drawable/aura_max_foreground")
         tree.write(path, encoding="utf-8", xml_declaration=True)
-    (res / "values/ic_launcher_background.xml").write_text('<resources><color name="ic_launcher_background">#f8ead9</color></resources>')
+    (res / "values/ic_launcher_background.xml").write_text('<resources><color name="ic_launcher_background">#e6f0ff</color></resources>')
     # AURA's splash art must not appear in the independent MAX app.
     styles = res / "values/styles.xml"
     tree = ET.parse(styles)
