@@ -39,6 +39,11 @@ async function readable(userId: string) {
   };
 }
 
+/** The Google apps the owner connected and lets background work read. */
+export async function googleReadable(userId: string): Promise<string[]> {
+  return (await readable(userId)).google.map((g) => g.id);
+}
+
 /** The user's connected apps MAX may read, with a short hint of what each can look up (for the planner). */
 export async function maxApps(userId: string): Promise<{ names: string[]; brief: string }> {
   const { list, google } = await readable(userId);

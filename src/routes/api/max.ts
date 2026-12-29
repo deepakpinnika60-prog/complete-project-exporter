@@ -42,6 +42,17 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("tick"), id: z.string().uuid() }),
   z.object({ action: z.literal("discover"), prompt: z.string().max(400).optional(), fresh: z.boolean().optional() }),
   z.object({ action: z.literal("appdata"), op: z.enum(["get", "set"]), path: z.string().max(400), value: z.unknown().optional() }),
+  z.object({
+    action: z.literal("watch"),
+    op: z.enum(["get", "set", "dismiss", "now"]),
+    watchOn: z.boolean().optional(),
+    autoOn: z.boolean().optional(),
+    briefOn: z.boolean().optional(),
+    briefHour: z.number().int().min(0).max(23).optional(),
+    tz: z.number().int().min(-720).max(840).optional(),
+    id: z.string().max(200).optional(),
+  }),
+  z.object({ action: z.literal("sessions"), op: z.enum(["list", "forget"]), site: z.string().max(80).optional() }),
   z.object({ action: z.literal("cancel"), id: z.string().uuid() }),
   z.object({ action: z.literal("pause"), id: z.string().uuid() }),
   z.object({ action: z.literal("resume"), id: z.string().uuid() }),
@@ -99,6 +110,34 @@ export const Route = createFileRoute("/api/max")({
         if (body.action === "discover") {
           const { discover } = await import("@/lib/maxDiscover.server");
           return Response.json(await discover(user.userId, (body.prompt ?? "").trim(), body.fresh === true), { headers: { "Cache-Control": "no-store" } });
+        }
+        if (body.action === "watch") {
+          // Working without being asked: the owner's settings and what MAX noticed. Only the server writes them.
+          const w = await import("@/lib/maxWatch.server");
+          const fresh = { headers: { "Cache-Control": "no-store" } };
+          if (body.op === "get") return Response.json(await w.watchView(user.userId), fresh);
+          if (body.op === "dismiss") return Response.json(await w.dismissNotice(user.userId, body.id), fresh);
+          const turningOn = body.op === "now" || body.watchOn === true || body.autoOn === true || body.briefOn === true;
+          if (turningOn && !(await eng.isUltra(user.userId)))
+            return Response.json({ error: "Watching for you and the morning briefing are part of AURA Ultra.", needs: "ultra" }, { status: 403 });
+          if (body.op === "now") return Response.json(await w.checkNow(user.userId), fresh);
+          try {
+            return Response.json(await w.saveWatch(user.userId, {
+              ...(body.watchOn !== undefined ? { watchOn: body.watchOn } : {}),
+              ...(body.autoOn !== undefined ? { autoOn: body.autoOn } : {}),
+              ...(body.briefOn !== undefined ? { briefOn: body.briefOn } : {}),
+              ...(body.briefHour !== undefined ? { briefHour: body.briefHour } : {}),
+              ...(body.tz !== undefined ? { tzMin: body.tz } : {}),
+            }), fresh);
+          } catch {
+            return Response.json({ error: "MAX couldn't save this setting. Try again." }, { status: 503 });
+          }
+        }
+        if (body.action === "sessions") {
+          // Websites MAX stays signed in on for this owner: names only, never the kept cookies.
+          const s = await import("@/lib/maxSessions.server");
+          if (body.op === "forget") await s.forgetSiteSession(user.userId, body.site);
+          return Response.json({ sites: await s.listSiteSessions(user.userId) }, { headers: { "Cache-Control": "no-store" } });
         }
         if (body.action === "appdata") {
           // Saved data of a mini app MAX built: one small private file per app, owner only.

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   AudioLines,
   Bell,
+  BellRing,
   Brush,
   Check,
   ChevronLeft,
@@ -38,6 +39,7 @@ import { Switch } from "@/components/ui/switch";
 import { AuraMaxBrand } from "@/components/AuraMaxBrand";
 import { shareUrl } from "@/lib/siteUrl";
 import { MAX_CALL_VIEWS } from "@/components/AuraMaxVoice";
+import { MaxProactive, MaxSignins } from "@/components/MaxWatch";
 
 /** The voices on offer, with the character each one has. */
 const MAX_VOICES: [MaxPrefs["voice"], string][] = [
@@ -108,6 +110,7 @@ export function maxDeviceName(ua: string): { name: string; kind: string } {
 
 type Page =
   | "main"
+  | "proactive"
   | "wallet"
   | "devices"
   | "credentials"
@@ -122,6 +125,7 @@ type Page =
   | "legal";
 const TITLES: Record<Page, string> = {
   main: "Settings",
+  proactive: "Working without being asked",
   devices: "Devices",
   wallet: "Wallet",
   credentials: "Secure credentials store",
@@ -294,6 +298,7 @@ export function MaxSettings({
                 />
               </div>
               <div className="mx-set-card">
+                <Row Icon={BellRing} label="Working without being asked" onClick={() => setPage("proactive")} />
                 <Row Icon={Hand} label="Permissions" onClick={() => setPage("permissions")} />
                 <Row
                   Icon={MessagesSquare}
@@ -458,6 +463,7 @@ export function MaxSettings({
               <p className="mx-set-note">
                 Payments, final submissions and sign-ins always stay in your hands.
               </p>
+              <MaxSignins on={prefs.keepSignins} onToggle={(v) => void onPrefs({ keepSignins: v })} name={prefs.agentName} />
               <span className="mx-set-caption">Manage permissions</span>
               <div className="mx-set-card">
                 <Row
@@ -480,6 +486,9 @@ export function MaxSettings({
                 />
               </div>
             </>
+          )}
+          {page === "proactive" && (
+            <MaxProactive name={prefs.agentName} onUpgrade={leave(onUpgrade)} onConnectors={leave(onConnectors)} />
           )}
           {page === "notifications" && (
             <>

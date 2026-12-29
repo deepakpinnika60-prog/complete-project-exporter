@@ -7,6 +7,7 @@ const PHASE: Record<MaxRole, string> = {
   lead: "Planning the work",
   researcher: "Searching the web",
   app: "Reading your connected apps",
+  browser: "Using the browser on a website",
   analyst: "Checking facts & comparing",
   coder: "Running code on the cloud computer",
   writer: "Writing the result",

@@ -11,14 +11,15 @@ import {
 import { isSelfRow, LESSON_TAG, MAX_LESSONS, MAX_SKILLS, parseReflection, parseSkill, pickSkills, proposalRow, REFLECT_PROMPT, selfContext, SKILL_PREFIX, skillRow } from "@/lib/maxSelf";
 import { employeeOf, employeePlan, employeeReport, guardHandoffs, QUEUE_PROMPT, splitHandoffs, withVerifyStep } from "@/lib/maxEmployees";
 import { taskReportState } from "./auraTaskCompletion";
+import { isBriefing } from "./maxWatch";
 import { excludesWebResearch } from "./auraRequestPolicy";
 import { maxPreferenceContext } from "./auraMaxPreferences.server";
 
 const LEASE_MS = 4 * 60_000;
 
-const LEAD = (computer: boolean, apps: string) => `You plan work for AURA MAX, an autonomous agent that completes a user's goal in the background.
-Split the GOAL into ordered work steps: 2-4 for a quick question, 6-12 for a big project (business or launch plan, full report, pitch deck, course, study plan, market analysis, app/product spec, multi-part comparison). For big projects use several writer steps — each writes ONE complete section/deliverable (e.g. "Market & competitors", "Financial plan", "90-day roadmap") — and coder steps that build the real files (PowerPoint deck, Excel model, Word report, charts). researcher = finds fresh facts on the public web (for broad or comparison goals use 2-3 researcher steps in a row with different angles and queries — they run in parallel); analyst = compares and structures facts in words;${computer ? " coder = writes and runs real Python on MAX's private cloud computer — use it for any calculation, budget, statistics, comparison with numbers, chart/graph, CSV/Excel/Word/PowerPoint file, data cleaning, or reading the user's attached files;" : ""} ${apps ? ` app = reads (never changes) one of the user's own connected apps — use it whenever the goal mentions their repos, pages, designs, docs or anything stored in these apps:\n${apps}\n` : ""} writer = produces the actual deliverable (report, plan, email, code, itinerary...); podcast = records a short two-host audio episode from the notes (use it whenever the goal asks for a podcast, audio briefing or something to listen to; put it after the research); image = generates pictures (use it when the goal asks for an image, illustration, poster, cover or logo idea; brief = one precise visual description per line, at most 3 lines); builder = builds a small working app in one page — tracker, dashboard, calculator, planner, quiz or mini-game — that the user keeps using (use it when the goal asks for a tool, tracker, dashboard, app or game rather than a document).
-Return ONLY a JSON array: [{"role":"researcher|${apps ? "app|" : ""}analyst|${computer ? "coder|" : ""}writer|podcast|image|builder","title":"short","brief":"exact instruction for that step","query":"researcher only: 3-8 English search keywords, e.g. iPhone 15 price India today"${apps ? ',"app":"app step only: exact app name"' : ""}}]. Skip research when the goal needs no outside facts. For research or comparison goals, end the research with one extra researcher step titled "Verify & fill gaps" whose query targets the hardest sub-question or a cross-check of key numbers from a different angle (DeepSearch).${computer ? " For reports, plans, comparisons or analyses, add a coder step after the writers that builds a polished executive deliverable: a styled report.docx (title, headline summary, headings, tables) plus at least one clear chart PNG and, when there are numbers, an .xlsx — only from facts in the notes." : ""}
+const LEAD = (computer: boolean, apps: string, web = false) => `You plan work for AURA MAX, an autonomous agent that completes a user's goal in the background.
+Split the GOAL into ordered work steps: 2-4 for a quick question, 6-12 for a big project (business or launch plan, full report, pitch deck, course, study plan, market analysis, app/product spec, multi-part comparison). For big projects use several writer steps — each writes ONE complete section/deliverable (e.g. "Market & competitors", "Financial plan", "90-day roadmap") — and coder steps that build the real files (PowerPoint deck, Excel model, Word report, charts). researcher = finds fresh facts on the public web (for broad or comparison goals use 2-3 researcher steps in a row with different angles and queries — they run in parallel); analyst = compares and structures facts in words;${computer ? " coder = writes and runs real Python on MAX's private cloud computer — use it for any calculation, budget, statistics, comparison with numbers, chart/graph, CSV/Excel/Word/PowerPoint file, data cleaning, or reading the user's attached files;" : ""} ${apps ? ` app = reads (never changes) one of the user's own connected apps — use it whenever the goal mentions their repos, pages, designs, docs or anything stored in these apps:\n${apps}\n` : ""}${web ? " browser = uses MAX's real browser on ONE named website when the facts only appear after searching, filtering, choosing dates or clicking there (live availability, timetables, a site's own search, prices behind a form, an order or booking status) — it only looks things up, never signs in, books, pays or submits; brief = the exact website address and exactly what to look up; use at most 2 browser steps and prefer researcher for anything a normal web search answers;" : ""} writer = produces the actual deliverable (report, plan, email, code, itinerary...); podcast = records a short two-host audio episode from the notes (use it whenever the goal asks for a podcast, audio briefing or something to listen to; put it after the research); image = generates pictures (use it when the goal asks for an image, illustration, poster, cover or logo idea; brief = one precise visual description per line, at most 3 lines); builder = builds a small working app in one page — tracker, dashboard, calculator, planner, quiz or mini-game — that the user keeps using (use it when the goal asks for a tool, tracker, dashboard, app or game rather than a document).
+Return ONLY a JSON array: [{"role":"researcher|${apps ? "app|" : ""}${web ? "browser|" : ""}analyst|${computer ? "coder|" : ""}writer|podcast|image|builder","title":"short","brief":"exact instruction for that step","query":"researcher only: 3-8 English search keywords, e.g. iPhone 15 price India today"${apps ? ',"app":"app step only: exact app name"' : ""}}]. Skip research when the goal needs no outside facts. For research or comparison goals, end the research with one extra researcher step titled "Verify & fill gaps" whose query targets the hardest sub-question or a cross-check of key numbers from a different angle (DeepSearch).${computer ? " For reports, plans, comparisons or analyses, add a coder step after the writers that builds a polished executive deliverable: a styled report.docx (title, headline summary, headings, tables) plus at least one clear chart PNG and, when there are numbers, an .xlsx — only from facts in the notes." : ""}
 The last work step should normally be a writer. For a simple general question (explanation, definition, maths, advice, writing, coding) that needs no fresh web facts, return exactly ONE writer step and no researcher.`;
 
 const MODE_PLAN: Record<string, string> = {
@@ -49,6 +50,9 @@ const ACTION_REPORT = `\nThe GOAL asks MAX to DO something (book, order, buy, fi
 - EMAIL: <recipient address copied from the goal or notes> | <subject> | <body, write \\n for new lines>
 - DECIDE: <a choice only the user can make, e.g. which option or seat>
 Only use EMAIL when that exact address appears in the goal or notes. When a detail the website needs is missing, use a DECIDE line asking for it instead of guessing. Then the Sources line and the NEXT line as usual.`;
+
+/** The written side of a morning briefing: short, and silent about parts it has nothing for. */
+const BRIEFING_REPORT = `\nThis is the written side of the owner's morning audio briefing. Keep it short: one headline line, then only the parts the notes really cover (Schedule, Mail that needs you, Goals and reminders, News) as brief bullets. Leave a part out completely when the notes have nothing for it — never write that something was not supplied. No tables.`;
 
 type Row = {
   id: string; user_id: string; goal: string; status: string; plan: MaxStep[]; log: MaxLog[]; steps_done: number;
@@ -217,21 +221,23 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
       const { maxApps } = await import("@/lib/maxApps.server");
       apps = await maxApps(row.user_id);
       log = appendLog(log, "lead", row.parent_id ? "Reading your follow-up with the earlier result in mind…" : "Reading your goal and planning the steps…");
+      // Website look-ups need the cloud browser, which stays an AURA Ultra feature.
+      const web = (await import("@/lib/cloudBrowser.server")).hasCloudBrowser() && (await isUltra(row.user_id));
       let raw = "";
       try {
         const { operatorLLM } = await import("@/lib/operatorBrain.server");
         const emp = employeeOf(row.goal);
-        raw = await operatorLLM("plan", LEAD(computer, apps.brief) + (emp ? employeePlan(emp, computer) : (MODE_PLAN[modeOf(row.goal).mode ?? ""] ?? "")), `GOAL: ${row.goal}${ctx}\nTODAY: ${new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" })} (use this month/year in queries, never another date)`, { maxWaitMs: 20_000 });
+        raw = await operatorLLM("plan", LEAD(computer, apps.brief, web) + (emp ? employeePlan(emp, computer) : (MODE_PLAN[modeOf(row.goal).mode ?? ""] ?? "")), `GOAL: ${row.goal}${ctx}\nTODAY: ${new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" })} (use this month/year in queries, never another date)`, { maxWaitMs: 20_000 });
       } catch { raw = ""; }
       // Pictures are read by MAX's eyes below, not by the computer.
-      const popts = { computer, inputs: inputs.some((f) => !f.mime.startsWith("image/")), apps: apps.names };
+      const popts = { computer, inputs: inputs.some((f) => !f.mime.startsWith("image/")), apps: apps.names, web };
       plan = parsePlan(raw, row.goal, popts);
       // Extended thinking: bigger plans get one self-critique pass before any work starts.
       if (raw && needsCritique(plan)) {
         try {
           const { operatorLLM } = await import("@/lib/operatorBrain.server");
           const draft = plan.filter((st) => st.role !== "reviewer").map(({ role, title, brief, query, app }) => ({ role, title, brief, ...(query ? { query } : {}), ...(app ? { app } : {}) }));
-          const crit = await operatorLLM("plan", LEAD(computer, apps.brief) + "\n\n" + PLAN_CRITIC, `GOAL: ${row.goal}${ctx.slice(0, 4000)}\nDRAFT PLAN:\n${JSON.stringify(draft)}`, { maxWaitMs: 12_000 });
+          const crit = await operatorLLM("plan", LEAD(computer, apps.brief, web) + "\n\n" + PLAN_CRITIC, `GOAL: ${row.goal}${ctx.slice(0, 4000)}\nDRAFT PLAN:\n${JSON.stringify(draft)}`, { maxWaitMs: 12_000 });
           const r = applyCritique(crit, plan, row.goal, popts);
           plan = r.plan;
           log = appendLog(log, "lead", r.issues.length ? `Checked its own plan and fixed: ${r.issues.join("; ").slice(0, 300)}` : "Checked its own plan — no gaps found.");
@@ -276,6 +282,12 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
               : await sk.makeMiniApp(writeCode, row.goal, step.title, step.brief, teamNotes(plan, i, 6000));
             artifacts = [...artifacts, ...(await saveMade(row, step.id, made.files))].slice(-24);
             output = made.output;
+          } else if (step.role === "browser") {
+            // A look-up on one website in MAX's real browser: it searches and reads, and never signs in, submits or pays.
+            const { runWebJob } = await import("@/lib/maxWebExec.server");
+            const r = await runWebJob(`${step.brief}\n(This look-up is one part of: ${row.goal.slice(0, 300)})`, 10, { userId: row.user_id, read: true });
+            if (r.status === "failed") throw new Error(r.summary.slice(0, 150));
+            output = `${r.status === "done" ? "Looked up in MAX's browser" : r.status === "waiting" ? "MAX's browser could not get in" : "MAX's browser did not reach a clear answer"}${r.url ? ` (${r.url})` : ""}:\n${r.summary}${r.text ? `\n\n### Read from the website (${r.url})\n${r.text}` : ""}`;
           } else if (step.role === "coder" && computer) {
             log = appendLog(log, "coder", "Waking your MAX computer…");
             const r = await runCoder(row, step, teamNotes(plan, i), ctx, inputs);
@@ -289,7 +301,7 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
               const general = "This is a self-contained explanation or writing task. Use general knowledge when notes are empty, preserving the user's requested length and language. Do not invent research, citations or source links: no web lookup occurred. Return only the requested answer.";
               output = await compose(general, `GOAL: ${row.goal}\nYOUR STEP: ${step.title}\nNOTES:\n${teamNotes(plan, i)}`);
             } else {
-            output = await compose((ROLE_PROMPT[step.role] ?? ROLE_PROMPT.writer) + (emp ? employeeReport(emp) : step.role === "reviewer" && actionGoal(row.goal) ? ACTION_REPORT : "") + (multi ? "\nThis is a BIG project with several finished Writer sections — they are attached after your text automatically, so do NOT repeat them. Write only: the headline answer, a short executive summary tying the sections together, a 'Corrections' list for anything in a section the notes don't support (or 'None'), the Sources line and the NEXT line." : ""),
+            output = await compose((ROLE_PROMPT[step.role] ?? ROLE_PROMPT.writer) + (emp ? employeeReport(emp) : step.role === "reviewer" && actionGoal(row.goal) ? ACTION_REPORT : step.role === "reviewer" && isBriefing(row.goal) ? BRIEFING_REPORT : "") + (multi ? "\nThis is a BIG project with several finished Writer sections — they are attached after your text automatically, so do NOT repeat them. Write only: the headline answer, a short executive summary tying the sections together, a 'Corrections' list for anything in a section the notes don't support (or 'None'), the Sources line and the NEXT line." : ""),
               `GOAL: ${row.goal}${ctx}\nTODAY: ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full" })}\nYOUR STEP: ${step.title} — ${step.brief}\nNOTES:\n${teamNotes(plan, i)}${artifacts.length ? `\nFILES MADE ON MAX'S COMPUTER (shown to the user under Files — mention them by name, don't paste their contents): ${artifacts.map((a) => a.name).join(", ")}` : ""}`);
           }
             }
@@ -331,7 +343,7 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
                   }
                   log = appendLog(log, "lead", `Doing on the website [web:${key}]: ${w.text.slice(0, 70)}`);
                   await sb.from("max_tasks").update({ log: log as never }).eq("id", id);
-                  const r: import("@/lib/maxWebExec.server").WebRun = await runWebJob(w.text).catch((e) => ({ status: "failed" as const, summary: e instanceof Error ? e.message.slice(0, 120) : "error", url: "" }));
+                  const r: import("@/lib/maxWebExec.server").WebRun = await runWebJob(w.text, 8, { userId: row.user_id }).catch((e) => ({ status: "failed" as const, summary: e instanceof Error ? e.message.slice(0, 120) : "error", url: "" }));
                   // Done (with proof) leaves the queue; others carry a sealed resume token so Approve continues the same browser.
                   const sealed = r.resume ? await sealSession(r.resume, row.user_id).catch(() => "") : "";
                   const tagged = r.status === "done" ? "" : sealed ? `${w.text} ${resumeTag({ sealed, ...(r.resume?.secret ? { secret: true } : {}) })}` : w.text;
@@ -543,7 +555,8 @@ export async function startDueRepeats(limit = 5, wake = true): Promise<number> {
   return started;
 }
 
-async function isUltra(userId: string): Promise<boolean> {
+/** AURA Ultra (or admin): the plan that carries background and browser work. */
+export async function isUltra(userId: string): Promise<boolean> {
   const sb = await admin();
   const { data: role } = await sb.from("user_roles").select("id").eq("user_id", userId).eq("role", "admin").maybeSingle();
   if (role) return true;

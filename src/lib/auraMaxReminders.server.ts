@@ -3,7 +3,7 @@ import { decodeWorkspace, encodeWorkspace, MAX_WORKSPACE_PREFIX } from "./auraMa
 import { reminderDue } from "./auraMaxReminders";
 
 /** Due time is first in encoded reminders: text ordering selects due records without loading future reminders. */
-export async function settleMaxReminders(db: SupabaseClient, owner?: string, now = Date.now()) {
+export async function settleMaxReminders(db: SupabaseClient, owner?: string, now = Date.now(), onDue?: (userId: string, title: string) => Promise<void>) {
   let query = db
     .from("memories")
     .select("id,user_id,content,created_at")
@@ -30,7 +30,11 @@ export async function settleMaxReminders(db: SupabaseClient, owner?: string, now
       .select("id")
       .maybeSingle();
     if (writeError) throw new Error("MAX could not update a scheduled reminder.");
-    if (saved) changed++;
+    if (saved) {
+      changed++;
+      // The alert is a bonus: a failed push must not undo or repeat the reminder.
+      if (onDue) await onDue(row.user_id, reminder.title).catch(() => {});
+    }
   }
   return changed;
 }

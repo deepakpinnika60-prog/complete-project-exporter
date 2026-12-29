@@ -67,6 +67,7 @@ export const workspaceRecordSchema = z.discriminatedUnion("kind", [
     liveAvatar: z.boolean().default(true),
     callView: z.enum(["voice", "beside", "full"]).default("beside"),
     voiceIntro: z.boolean().default(false),
+    keepSignins: z.boolean().default(false),
   }),
   z.object({
     kind: z.literal("call"),
@@ -139,6 +140,7 @@ export const DEFAULT_MAX_PREFS: MaxPrefs = {
   liveAvatar: true,
   callView: "beside",
   voiceIntro: false,
+  keepSignins: false,
 };
 /** What the morning brief asks for until the owner rewrites it. */
 export const DEFAULT_FEED_PROMPT =

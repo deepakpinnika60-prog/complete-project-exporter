@@ -1118,6 +1118,52 @@ export type Database = {
         }
         Relationships: []
       }
+      max_watch: {
+        Row: {
+          auto_on: boolean
+          brief_hour: number
+          brief_on: boolean
+          last_check_at: string | null
+          next_brief_at: string | null
+          next_check_at: string | null
+          notices: NonNullable<Json>
+          state: NonNullable<Json>
+          tz_min: number
+          updated_at: string
+          user_id: string
+          watch_on: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          auto_on?: boolean
+          brief_hour?: number
+          brief_on?: boolean
+          last_check_at?: string | null
+          next_brief_at?: string | null
+          next_check_at?: string | null
+          notices?: NonNullable<Json>
+          state?: NonNullable<Json>
+          tz_min?: number
+          updated_at?: string
+          user_id: string
+          watch_on?: boolean
+        }
+        Update: {
+          auto_on?: boolean
+          brief_hour?: number
+          brief_on?: boolean
+          last_check_at?: string | null
+          next_brief_at?: string | null
+          next_check_at?: string | null
+          notices?: NonNullable<Json>
+          state?: NonNullable<Json>
+          tz_min?: number
+          updated_at?: string
+          user_id?: string
+          watch_on?: boolean
+        }
+        Relationships: []
+      }
       mcp_connections: {
         Row: {
           auth_meta: NonNullable<Json>

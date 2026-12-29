@@ -109,3 +109,14 @@ export async function notifyMaxFinished(userId: string, goal: string, status: st
     await (await tg()).telegramApi("sendMessage", { chat_id: data.chat_id, text: `${body}\n\nOpen it: ${SITE}/max`, disable_web_page_preview: true });
   } catch (e) { console.error("[max] telegram alert failed", e); }
 }
+
+/** Tells the owner something MAX noticed or a reminder that is due: phone notification and Telegram, whichever they turned on. */
+export async function notifyMax(userId: string, title: string, body: string, path = "/max?tab=feed") {
+  try { await pushToPhones(userId, title.slice(0, 90), body.slice(0, 300), { path }); } catch (e) { console.error("[max] push error", e); }
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin.from("max_telegram_links").select("chat_id").eq("user_id", userId).maybeSingle();
+    if (!data) return;
+    await (await tg()).telegramApi("sendMessage", { chat_id: data.chat_id, text: `${title}\n${body}\n\nOpen it: ${SITE}${path}`.slice(0, 1200), disable_web_page_preview: true });
+  } catch (e) { console.error("[max] telegram alert failed", e); }
+}

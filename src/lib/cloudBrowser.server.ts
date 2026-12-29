@@ -189,19 +189,21 @@ export async function browserOpen(url: string, endpoint?: string): Promise<Brows
  * Fresh browser that carries the old one's cookies, then reopens `url` — used when a session hits
  * the plan's time cap mid-task, so long jobs continue with the cart / sign-in usually intact.
  */
-export async function browserRevive(url: string, jar: Jar): Promise<BrowserStep> {
-  if (!jar.length) return browserOpen(url);
+export async function browserRevive(url: string, jar: Jar, endpoint?: string): Promise<BrowserStep> {
+  if (!jar.length) return browserOpen(url, endpoint);
+  // With `endpoint` the cookies are added to that running browser (a kept sign-in for a site opened mid-task).
+  const ep = endpoint || START();
   const cookies = jar.map((c) => ({ ...c, sameSite: /^(strict|lax|none)$/i.test(String(c.sameSite)) ? String(c.sameSite)[0].toUpperCase() + String(c.sameSite).slice(1).toLowerCase() : undefined }));
   try {
-    const d = await bql(START(), `mutation Revive($c: [CookieInput]!, $url: String!, $js: String!) {
+    const d = await bql(ep, `mutation Revive($c: [CookieInput]!, $url: String!, $js: String!) {
   setJar: cookies(cookies: $c) { time }
   goto(url: $url, waitUntil: domContentLoaded, timeout: 25000) { status }
   ${TAIL}
 }`, { c: cookies, url, js: SNAPSHOT_JS });
-    return finish(d, START());
+    return finish(d, ep);
   } catch (e) {
     if (/busy/i.test(e instanceof Error ? e.message : "")) throw e;
-    return browserOpen(url); // a cookie the browser refused must not block the task
+    return browserOpen(url, endpoint); // a cookie the browser refused must not block the task
   }
 }
 

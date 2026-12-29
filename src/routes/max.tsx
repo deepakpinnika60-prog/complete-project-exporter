@@ -90,6 +90,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { madeKind, MaxFilePlay, MaxForYou, MaxFoundPosts, useMaxDiscover } from "@/components/MaxMakes";
+import { MaxNoticed, useMaxWatch } from "@/components/MaxWatch";
 import { supabase } from "@/integrations/supabase/client";
 import { authHeaders, requireAccountHeaders } from "@/lib/authHeaders";
 import { Button } from "@/components/ui/button";
@@ -212,6 +213,7 @@ const ACTION: Record<MaxRole, { label: string; Icon: typeof Globe }> = {
   lead: { label: "Planning", Icon: ListChecks },
   researcher: { label: "Searching the web", Icon: Globe },
   app: { label: "Reading your app", Icon: Blocks },
+  browser: { label: "Using a website", Icon: Globe },
   analyst: { label: "Analysing", Icon: BarChart3 },
   coder: { label: "Running code on MAX's computer", Icon: Terminal },
   writer: { label: "Writing", Icon: PenLine },
@@ -1306,6 +1308,7 @@ function MaxPage() {
       ? (({ id: _id, created_at: _at, ...saved }) => saved)(prefsRow)
       : DEFAULT_MAX_PREFS);
   const discover = useMaxDiscover(signedIn === true && (pane === "feed" || pane === "ideas"), prefs.feedPrompt.trim());
+  const watch = useMaxWatch(signedIn === true && pane === "feed");
   const agentName = prefs.agentName;
   // Light, dark or the device's own setting. The class sits on <html> so MAX's popups follow it too,
   // and it is removed on leaving MAX so AURA keeps its own look.
@@ -2008,6 +2011,12 @@ function MaxPage() {
                 </div>
               ) : pane === "feed" ? (
                 <>
+                  <MaxNoticed
+                    notices={watch.view?.notices ?? []}
+                    onPick={pickIdea}
+                    onOpen={openTask}
+                    onDismiss={(id) => void watch.dismiss(id)}
+                  />
                   <MaxFeed
                     tasks={tasks}
                     goals={objectives}

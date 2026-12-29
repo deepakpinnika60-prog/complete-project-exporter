@@ -1,0 +1,2 @@
+DROP POLICY "Owners read their own watch settings" ON public.max_watch;
+CREATE POLICY "Owners read their own watch settings" ON public.max_watch FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);

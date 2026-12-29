@@ -134,6 +134,20 @@
       "when": 1798561708604,
       "tag": "0018_max_background_kick",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798564948531,
+      "tag": "0019_max_watch",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798565012230,
+      "tag": "0020_max_watch_policy_speed",
+      "breakpoints": true
     }
   ]
 }

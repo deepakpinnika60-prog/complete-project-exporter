@@ -1,6 +1,6 @@
 /** MAX: pure planning/step logic shared by the engine, the page and tests (no I/O here). */
 import { excludesWebResearch } from "./auraRequestPolicy";
-export type MaxRole = "lead" | "researcher" | "app" | "analyst" | "coder" | "writer" | "reviewer" | "podcast" | "image" | "builder";
+export type MaxRole = "lead" | "researcher" | "app" | "browser" | "analyst" | "coder" | "writer" | "reviewer" | "podcast" | "image" | "builder";
 export type MaxStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 export type MaxStep = { id: string; role: MaxRole; title: string; brief: string; status: "pending" | "done" | "failed"; attempts: number; output?: string; query?: string; code?: string; app?: string };
 /** A chart or file MAX made on its cloud computer, kept in private per-user storage. */
@@ -22,12 +22,12 @@ export const MAX_TICKS = 44;
 export const MAX_ACTIVE_PER_USER = 3;
 export const STEP_RETRIES = 2;
 export const MAX_WORK_STEPS = 12;
-const WORK_ROLES: MaxRole[] = ["researcher", "app", "analyst", "coder", "writer", "podcast", "image", "builder"];
+const WORK_ROLES: MaxRole[] = ["researcher", "app", "browser", "analyst", "coder", "writer", "podcast", "image", "builder"];
 /** Steps that only read (web or the user's connected apps) and can run side by side. */
 const READ_ROLES: MaxRole[] = ["researcher", "app"];
 
 export const ROLE_LABEL: Record<MaxRole, string> = {
-  lead: "Lead", researcher: "Researcher", app: "Your app", analyst: "Analyst", coder: "Computer", writer: "Writer", reviewer: "Reviewer", podcast: "Podcast", image: "Pictures", builder: "Mini app",
+  lead: "Lead", researcher: "Researcher", app: "Your app", browser: "Browser", analyst: "Analyst", coder: "Computer", writer: "Writer", reviewer: "Reviewer", podcast: "Podcast", image: "Pictures", builder: "Mini app",
 };
 
 export const isActive = (s: string) => s === "queued" || s === "running";
@@ -66,7 +66,7 @@ const MAKE_STEP: Record<MaxMake, { title: string; brief: (g: string) => string }
 
 /** Turns the Lead's JSON into a safe plan: 1-7 work steps, always closed by one Reviewer step.
  * Without a cloud computer, code steps become Analyst steps so the plan still finishes. */
-export function parsePlan(raw: string, goal: string, opts: { computer?: boolean; inputs?: boolean; apps?: string[] } = {}): MaxStep[] {
+export function parsePlan(raw: string, goal: string, opts: { computer?: boolean; inputs?: boolean; apps?: string[]; web?: boolean } = {}): MaxStep[] {
   let items: { role?: unknown; title?: unknown; brief?: unknown; query?: unknown; app?: unknown }[] = [];
   const appName = (v: unknown) => (opts.apps ?? []).find((a) => a.toLowerCase() === String(v ?? "").trim().toLowerCase());
   const m = raw.match(/\[[\s\S]*\]/);
@@ -77,10 +77,12 @@ export function parsePlan(raw: string, goal: string, opts: { computer?: boolean;
     .map((x) => (x.role === "coder" && !opts.computer ? { ...x, role: "analyst" as MaxRole } : x))
     // An app step needs one of the user's connected apps; otherwise it becomes web research.
     .map((x) => (x.role === "app" && !x.app ? { ...x, role: "researcher" as MaxRole } : x))
+    // A browser step needs MAX's cloud browser; without it the same question is researched on the open web.
+    .map((x) => (x.role === "browser" && !opts.web ? { ...x, role: "researcher" as MaxRole } : x))
     .slice(0, MAX_WORK_STEPS);
   if (excludesWebResearch(goal)) {
     // A model cannot re-enable a web tool that the user explicitly excluded.
-    for (const step of work) if (step.role === "researcher") step.role = "analyst";
+    for (const step of work) if (step.role === "researcher" || step.role === "browser") step.role = "analyst";
   }
   const steps: { role: MaxRole; title: string; brief: string; query?: string; app?: string }[] = work.length ? work : [
     ...(excludesWebResearch(goal) ? [] : [{ role: "researcher" as MaxRole, title: "Research the goal", brief: goal, query: "" }]),
@@ -291,11 +293,12 @@ export function factCheck(report: string, plan: MaxStep[], limit = 30): FactChec
   for (const s of plan) {
     if (s.status !== "done" || !s.output) continue;
     if (s.role === "coder") { for (const m of s.output.matchAll(FIGURE)) computedNums.add(norm(m[0]).replace(/%$/, "")); continue; }
-    if (s.role !== "researcher" && s.role !== "app") continue;
+    if (s.role !== "researcher" && s.role !== "app" && s.role !== "browser") continue;
     let rest = s.output;
     // "### Read from Title (url)" blocks and "- title: snippet (url)" lines each belong to one site.
     for (const m of s.output.matchAll(/### Read from [^\n]*\((https?:[^)\s]+)\)\n([^#]*)/g)) { add(host(m[1]) || m[1], m[2]); rest = rest.replace(m[0], ""); }
     for (const m of s.output.matchAll(/^- [^\n]*\((https?:[^)\s]+)\)\s*$/gm)) { add(host(m[1]) || m[1], m[0]); rest = rest.replace(m[0], ""); }
+    // A browser step's own summary is not a second source: only the page it read (the block above) counts as a site.
     add(s.role === "app" ? `app:${s.app ?? s.id}` : `agent:${s.id}`, rest);
   }
   const res: FactCheck = { total: 0, confirmed: 0, single: 0, computed: 0, missing: [] };
@@ -415,7 +418,7 @@ export const PLAN_CRITIC = `You are the plan critic for AURA MAX. Before any wor
 Return ONLY JSON: {"issues":["short issue", ...],"plan":[ ...the full corrected step array, without the final Review step... ]}. If the plan is already good, return {"issues":[],"plan":[]}.`;
 
 /** Applies the critic's reply; keeps the draft when the reply is empty, unreadable or too thin. */
-export function applyCritique(raw: string, draft: MaxStep[], goal: string, opts: { computer?: boolean; inputs?: boolean; apps?: string[] } = {}): { plan: MaxStep[]; issues: string[] } {
+export function applyCritique(raw: string, draft: MaxStep[], goal: string, opts: { computer?: boolean; inputs?: boolean; apps?: string[]; web?: boolean } = {}): { plan: MaxStep[]; issues: string[] } {
   const m = raw.match(/\{[\s\S]*\}/);
   if (!m) return { plan: draft, issues: [] };
   let o: { issues?: unknown; plan?: unknown };

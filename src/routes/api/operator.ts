@@ -198,6 +198,16 @@ export const Route = createFileRoute("/api/operator")({
               ? { endpoint, url: page?.url.startsWith("http") ? page.url : (body.resume?.url ?? ""), history: history.slice(-16), notes: notes.slice(-MAX_NOTES) }
               : undefined);
             let jar: import("@/lib/cloudBrowser.server").Jar = [];
+            // Sites the owner chose to stay signed in on (MAX Settings → Permissions): their kept sign-in is added once per site.
+            const sessions = await import("@/lib/maxSessions.server");
+            const { siteKey } = await import("@/lib/maxSessions");
+            const askedSites = new Set<string>();
+            const keptFor = async (url: string) => {
+              const k = siteKey(url);
+              if (!k || askedSites.has(k)) return null;
+              askedSites.add(k);
+              return sessions.loadSiteSession(u.user!.id, url).catch(() => null);
+            };
             // Resumed sessions may already be old; treat them as half-used.
             let sessionAt = endpoint ? started - 60_000 : 0;
             const apply = (step: { endpoint: string; page: OpPage; shot?: string; jar?: typeof jar }) => {
@@ -216,7 +226,12 @@ export const Route = createFileRoute("/api/operator")({
             };
             const open = async (url: string) => {
               if (!browser) { page = await cb.readPage(url); return; }
-              try { apply(await cb.browserOpen(url, endpoint || undefined)); if (!sessionAt) sessionAt = Date.now(); }
+              try {
+                const kept = await keptFor(url);
+                apply(kept ? await cb.browserRevive(url, kept, endpoint || undefined) : await cb.browserOpen(url, endpoint || undefined));
+                if (kept) history.push("opened with the user's kept sign-in for this site — check the CURRENT PAGE, they may already be signed in");
+                if (!sessionAt) sessionAt = Date.now();
+              }
               catch (e) {
                 if (endpoint && cb.isDeadSession(e)) { await revive("session time limit", url); return; }
                 // Cloud browser busy/blocked: keep the task alive by reading the page directly.
@@ -405,7 +420,12 @@ export const Route = createFileRoute("/api/operator")({
                 send({ type: "step", status: "Approved step done", url: page?.url, shot, mode });
               } else if (body.takeover && browser && endpoint) {
                 send({ type: "step", status: "You're done — AURA is back", mode });
-                if (await refresh()) history.push(`USER took over the browser for "${String(body.resume?.asked ?? "a step").slice(0, 160)}" and pressed Done. Check the CURRENT PAGE and continue from there.`);
+                if (await refresh()) {
+                  history.push(`USER took over the browser for "${String(body.resume?.asked ?? "a step").slice(0, 160)}" and pressed Done. Check the CURRENT PAGE and continue from there.`);
+                  // The owner just signed in themselves: keep that sign-in for next time when they asked MAX to.
+                  const keptSite = page?.url ? await sessions.saveSiteSession(u.user!.id, page.url, jar).catch(() => null) : null;
+                  if (keptSite) send({ type: "step", status: `Sign-in kept for ${keptSite}`, mode });
+                }
                 send({ type: "step", status: "Continuing the task", url: page?.url, shot, mode });
               } else if (body.grab && browser && endpoint) {
                 // Mid-task "Take control": hand over the same browser now; Done resumes via the takeover path.
