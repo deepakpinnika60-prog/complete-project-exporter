@@ -15,22 +15,10 @@ export const Route = createFileRoute("/api/public/max-run")({
         const pass = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ?? "";
         const hop = await kick.readRunPass(pass).catch(() => null);
         if (hop === null) return Response.json({ error: "Not allowed." }, { status: 401 });
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { advanceMaxTask } = await import("@/lib/maxEngine.server");
-        const { advanceForAWhile } = await import("@/lib/maxBackground");
-        const waiting = async (limit: number) => {
-          const now = new Date().toISOString();
-          const { data } = await supabaseAdmin.from("max_tasks").select("id")
-            .in("status", ["queued", "running"]).or(`lease_until.is.null,lease_until.lt.${now}`)
-            .order("updated_at", { ascending: true }).limit(limit);
-          return (data ?? []).map((r) => r.id);
-        };
-        const ids = await waiting(3);
-        const work = ids.length ? await advanceForAWhile(ids, advanceMaxTask, RUN_MS) : { steps: 0, finished: 0 };
-        // Work left (or new work that arrived meanwhile) continues in a fresh run, so no step waits for the next wake-up.
-        const more = work.steps > 0 && (await waiting(1)).length > 0;
-        const next = more ? await kick.kickMaxRun(kick.runOrigin(request), hop + 1) : false;
-        return Response.json({ picked: ids.length, advanced: work.steps, finished: work.finished, next });
+        const { runMaxBackground } = await import("@/lib/maxRun.server");
+        const work = await runMaxBackground(RUN_MS);
+        const next = work.more ? await kick.kickMaxRun(kick.runOrigin(request), hop + 1) : false;
+        return Response.json({ ...work, next });
       },
     },
   },

@@ -3,11 +3,14 @@ import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/r
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 
-const errorMiddleware = createMiddleware().server(async ({ next }) => {
+/** The scheduled wake-up has 5 seconds in total and needs no vault key: it must not wait for the vault. */
+const NO_VAULT_WAIT = "/api/public/cron/max-tasks";
+
+const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   try {
     try {
       const { ensureVaultKeys } = await import("./lib/vault.server");
-      await ensureVaultKeys();
+      if (new URL(request.url).pathname !== NO_VAULT_WAIT) await ensureVaultKeys();
     } catch (vaultError) {
       // A vault problem must never take the page down; project secrets still work.
       console.warn("[vault] skipped", vaultError);

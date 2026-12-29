@@ -516,7 +516,7 @@ async function runCoder(row: Row, step: MaxStep, notes: string, ctx: string, inp
 }
 
 /** Starts the next run of every repeating task that is due (scheduled by the safety-net cron). */
-export async function startDueRepeats(limit = 5): Promise<number> {
+export async function startDueRepeats(limit = 5, wake = true): Promise<number> {
   const sb = await admin();
   const now = new Date().toISOString();
   const { data: due } = await sb.from("max_tasks").select("id,user_id,goal,repeat,inputs")
@@ -532,7 +532,8 @@ export async function startDueRepeats(limit = 5): Promise<number> {
     const { data: task } = await sb.from("max_tasks").insert({
       user_id: t.user_id, goal: t.goal, parent_id: t.id, inputs: t.inputs, repeat, next_run_at: nextRunAt(repeat),
     }).select("id").single();
-    if (task) { started++; await sendMaxEvent(task.id); }
+    // Inside a background run the new task is picked up by that same run.
+    if (task) { started++; if (wake) await sendMaxEvent(task.id); }
   }
   return started;
 }
