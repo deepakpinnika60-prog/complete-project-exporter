@@ -5,6 +5,8 @@
 - [x] Stay signed in on websites (off until the owner turns it on in Settings, Permissions): after the owner signs in once in MAX's browser, the next task opens that site already signed in. Tested on a real sign-in site: a new browser opened the private page without signing in again; another account could not open the kept sign-in. Passwords are never kept.
 - [x] Website look-ups inside a task: MAX uses its browser to search and read on a named website. Tested on two real sites (a book price, Hyderabad Metro length and stations found through the site's own search). A page that wants a sign-in is reported, not guessed.
 - [x] Reminders that become due while the app is closed are now also sent as a notification.
+- [x] Proof on the published app (29 Dec, 17:45-17:48 UTC, no app open): the scheduled job looked at the admin account's watch, started the morning briefing by itself and finished it in 3 minutes (headlines, notes, a 4.4 MB recorded episode, written summary); the next one was set for 7:00 AM India time. Both switches were turned off again afterwards; the episode is in the admin account's Library.
+- [x] A daily or weekly repeat is no longer lost when the plan lapses; it waits and runs again when the plan is back.
 - [ ] Not checked from here: the watch with the owner's real Gmail and Calendar (not connected), a notification arriving on a real phone (no phone is registered), a sign-in kept after a real take-over by the owner.
 - [ ] Not built: paying with a one-time card, ordering inside Zomato / Swiggy / Blinkit, WhatsApp, a podcast feed for podcast apps, a Chrome extension, reminders by place.
 ## MAX: existing abilities tested for real and repaired (29 Dec, latest)

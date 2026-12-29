@@ -541,11 +541,12 @@ export async function startDueRepeats(limit = 5, wake = true): Promise<number> {
   const { nextRunAt } = await import("@/lib/maxCore");
   let started = 0;
   for (const t of due ?? []) {
+    const repeat = t.repeat as "daily" | "weekly";
+    // Without the plan the run is skipped, but the schedule is kept for when the plan is back (it used to be lost for good).
+    if (!(await isUltra(t.user_id))) { await sb.from("max_tasks").update({ next_run_at: nextRunAt(repeat) }).eq("id", t.id).not("repeat", "is", null); continue; }
     // Move the schedule off the old run first so two schedulers can never start it twice.
     const { data: moved } = await sb.from("max_tasks").update({ repeat: null, next_run_at: null }).eq("id", t.id).not("repeat", "is", null).select("id").maybeSingle();
     if (!moved) continue;
-    if (!(await isUltra(t.user_id))) continue;
-    const repeat = t.repeat as "daily" | "weekly";
     const { data: task } = await sb.from("max_tasks").insert({
       user_id: t.user_id, goal: t.goal, parent_id: t.id, inputs: t.inputs, repeat, next_run_at: nextRunAt(repeat),
     }).select("id").single();
