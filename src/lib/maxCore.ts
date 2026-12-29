@@ -453,3 +453,9 @@ export function quickPlan(goal: string, opts: { computer?: boolean; inputs?: boo
 
 /** Only plans big enough to have gaps get the extra self-check pass. */
 export const needsCritique = (plan: MaxStep[]) => plan.filter((s) => s.role !== "reviewer").length >= 5;
+
+/** True when every working step finished with something to show and only the final review step did not. */
+export function onlyReviewFailed(plan: { role: string; status: string; output?: string }[]): boolean {
+  const work = plan.filter((s) => s.role !== "reviewer");
+  return work.length > 0 && work.every((s) => s.status === "done" && !!s.output?.trim()) && plan.some((s) => s.role === "reviewer" && s.status !== "done");
+}

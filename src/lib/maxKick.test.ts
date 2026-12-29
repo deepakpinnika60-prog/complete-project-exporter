@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { isLiveHost, makeRunPass, MAX_HOPS, needsKick, readRunPass, runOrigin } from "./maxKick.server";
 import { HOSTING_URL } from "./siteUrl";
+import { onlyReviewFailed } from "./maxCore";
 
 beforeAll(() => { process.env["SUPABASE_SERVICE_ROLE_KEY"] = "test-service-key"; delete process.env["MAX_RUN_ORIGIN"]; });
 
@@ -48,5 +49,17 @@ describe("when the open app starts a background run", () => {
     expect(needsKick({ status: "running", lease_until: new Date(now + 60_000).toISOString(), updated_at: at(60) }, now)).toBe(false);
     expect(needsKick({ status: "running", lease_until: null, updated_at: at(2) }, now)).toBe(false);
     expect(needsKick({ status: "done", lease_until: null, updated_at: at(600) }, now)).toBe(false);
+  });
+});
+
+describe("a task whose final check failed", () => {
+  const done = (role: string) => ({ role, status: "done", output: "text" });
+  it("still counts as finished when every working step is done", () => {
+    expect(onlyReviewFailed([done("researcher"), done("writer"), { role: "reviewer", status: "failed", output: "Couldn't finish" }])).toBe(true);
+  });
+  it("stays failed when a working step is missing, and is not used when the review passed", () => {
+    expect(onlyReviewFailed([done("researcher"), { role: "writer", status: "failed", output: "Couldn't finish" }, { role: "reviewer", status: "failed" }])).toBe(false);
+    expect(onlyReviewFailed([done("researcher"), done("writer"), done("reviewer")])).toBe(false);
+    expect(onlyReviewFailed([{ role: "reviewer", status: "failed" }])).toBe(false);
   });
 });

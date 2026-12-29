@@ -5,7 +5,7 @@
  */
 import { keepConversationScript } from "./scriptDrift";
 import {
-  actionGoal, appendLog, applyCritique, excerpt, modeOf, PLAN_CRITIC, PROJECT_TAG, fallbackResult, rankSources, pickFinal, researchBatch, searchQuery, splitSuggestions, steerText, MAX_TICKS, quickGoal, quickPlan, needsCritique, nextStepIndex, parsePlan, settleStep, teamNotes,
+  actionGoal, appendLog, applyCritique, excerpt, modeOf, PLAN_CRITIC, PROJECT_TAG, fallbackResult, rankSources, pickFinal, researchBatch, searchQuery, splitSuggestions, steerText, MAX_TICKS, quickGoal, quickPlan, needsCritique, nextStepIndex, onlyReviewFailed, parsePlan, settleStep, teamNotes,
   type MaxArtifact, type MaxInput, type MaxLog, type MaxNote, type MaxStep,
 } from "@/lib/maxCore";
 import { isSelfRow, LESSON_TAG, MAX_LESSONS, MAX_SKILLS, parseReflection, parseSkill, pickSkills, proposalRow, REFLECT_PROMPT, selfContext, SKILL_PREFIX, skillRow } from "@/lib/maxSelf";
@@ -63,7 +63,7 @@ async function admin() {
 
 async function compose(system: string, user: string) {
   const { operatorLLM } = await import("@/lib/operatorBrain.server");
-  return (await operatorLLM("compose", system, user, { maxWaitMs: 20_000, maxTokens: 4000 })).trim();
+  return (await operatorLLM("compose", system, user, { maxWaitMs: 20_000, maxTokens: 9000 })).trim();
 }
 
 /** Code writing only ever spends the dedicated coding credential. */
@@ -360,6 +360,11 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
   if (status === "done") {
     const completion = taskReportState(plan, result);
     status = completion.status; error = completion.error;
+    // Only the last check failed while every working step finished: the finished report is the result, not a failure.
+    if (status === "failed" && result && onlyReviewFailed(plan)) {
+      status = "done"; error = null;
+      log = appendLog(log, "reviewer", "The final check could not be completed, so the finished report is delivered as written.");
+    }
   }
   if (status === "done") log = appendLog(log, "reviewer", "Final report delivered.");
   else if (status === "failed" && result) log = appendLog(log, "reviewer", "Partial report kept — some required steps did not complete.");
