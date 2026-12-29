@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, CalendarCheck, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, Search, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, BellRing, Check, Eye, EyeOff, FileText, Loader2, Lock, Mail, Search, type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { inPhoneApp, startAppGoogleSignIn, startGoogleSignIn } from "@/lib/appSignIn";
 import { AuraMaxBrand } from "@/components/AuraMaxBrand";
@@ -80,7 +80,7 @@ export function AuraMaxOpening() {
   );
 }
 
-type Mode = "signin" | "signup" | "confirm" | "forgot" | "otp" | "newkey";
+type View = "start" | "signin" | "signup" | "confirm" | "forgot" | "otp" | "newkey";
 
 async function otpApi(body: Record<string, string>): Promise<{ ticket?: string; resetTicket?: string }> {
   const res = await fetch("/api/auth-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -89,18 +89,61 @@ async function otpApi(body: Record<string, string>): Promise<{ ticket?: string; 
   return data;
 }
 
-const COPY: Record<Mode, { title: string; sub: string; go: string; going: string }> = {
-  signin: { title: "Welcome back", sub: "Sign in to pick up where MAX left off.", go: "Sign in to MAX", going: "Signing in…" },
-  signup: { title: "Create your account", sub: "Free to start. One account for MAX and AURA.", go: "Create account", going: "Sending your code…" },
-  confirm: { title: "Check your email", sub: "Enter the 6-digit code we just sent you.", go: "Verify and start", going: "Creating your account…" },
+const COPY: Record<Exclude<View, "start">, { title: string; sub: string; go: string; going: string }> = {
+  signin: { title: "Welcome back", sub: "Sign in to pick up where MAX left off.", go: "Sign in", going: "Signing in…" },
+  signup: { title: "Create your account", sub: "Free to start. One account for MAX and AURA.", go: "Continue", going: "Sending your code…" },
+  confirm: { title: "Enter your code", sub: "We emailed you a 6-digit code.", go: "Verify and start", going: "Creating your account…" },
   forgot: { title: "Reset your password", sub: "We will email you a 6-digit code.", go: "Send code", going: "Sending your code…" },
-  otp: { title: "Check your email", sub: "Enter the 6-digit code we just sent you.", go: "Verify code", going: "Checking…" },
+  otp: { title: "Enter your code", sub: "We emailed you a 6-digit code.", go: "Verify code", going: "Checking…" },
   newkey: { title: "Choose a new password", sub: "At least 6 characters.", go: "Save and sign in", going: "Saving…" },
 };
 
-/** MAX's first screen: sign in or create the account right here, so nobody is sent to AURA first. */
+/** Where each screen sits in its flow: [this step, steps in the flow]. Single screens have no dots. */
+const PROGRESS: Partial<Record<View, [number, number]>> = {
+  signup: [1, 2],
+  confirm: [2, 2],
+  forgot: [1, 3],
+  otp: [2, 3],
+  newkey: [3, 3],
+};
+/** Screen order, so a step slides in from the side it comes from. */
+const ORDER: View[] = ["start", "signin", "signup", "forgot", "confirm", "otp", "newkey"];
+const BACK: Record<Exclude<View, "start">, View> = { signin: "start", signup: "start", confirm: "signup", forgot: "signin", otp: "forgot", newkey: "signin" };
+
+/** The little notes drifting around the character: what MAX hands back. Decoration only. */
+const NOTES: { Icon: LucideIcon; text: string }[] = [
+  { Icon: FileText, text: "Report ready" },
+  { Icon: Search, text: "12 sources read" },
+  { Icon: BellRing, text: "Reminder set" },
+];
+
+/** 0 to 4: how hard a new password is to guess, from its length and the kinds of characters in it. */
+export function passwordScore(value: string): number {
+  if (!value) return 0;
+  if (value.length < 6) return 1;
+  const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(value)).length;
+  return Math.min(4, 1 + (value.length >= 10 ? 1 : 0) + (kinds >= 2 ? 1 : 0) + (kinds >= 3 ? 1 : 0));
+}
+const SCORE_WORD = ["", "Too short", "Okay", "Good", "Strong"];
+
+function GoogleMark() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+      <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
+      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+    </svg>
+  );
+}
+
+/**
+ * MAX's first screen. A living scene on top (the character reacts to what the person does) and a
+ * sheet below that walks through sign-in or sign-up one small step at a time, so nobody is sent to AURA first.
+ */
 export function AuraMaxWelcome() {
-  const [mode, setMode] = useState<Mode>("signin");
+  const [view, setView] = useState<View>("start");
+  const [dir, setDir] = useState<"fwd" | "back">("fwd");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
@@ -121,13 +164,16 @@ export function AuraMaxWelcome() {
     if (flashTimer.current) window.clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setFlash(null), 900);
   };
-  const go = (next: Mode) => {
+  /** Moves to another screen; `keep` leaves the message that explains why we moved. */
+  const go = (next: View, keep = false) => {
+    setDir(ORDER.indexOf(next) >= ORDER.indexOf(view) ? "fwd" : "back");
     setError(null);
-    setInfo(null);
+    if (!keep) setInfo(null);
     setCode("");
-    if (next === "signin" || next === "signup" || next === "newkey") { setPassword(""); setAgain(""); }
+    if (next === "start" || next === "signin" || next === "signup" || next === "newkey") { setPassword(""); setAgain(""); }
     setShow(false);
-    setMode(next);
+    setFocus(null);
+    setView(next);
   };
 
   const google = async () => {
@@ -151,34 +197,36 @@ export function AuraMaxWelcome() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || view === "start") return;
     setError(null);
     setInfo(null);
     const mail = email.trim();
     const digits = code.replace(/\D/g, "");
     if (!mail) return fail("Enter your email address.");
-    if ((mode === "signin" || mode === "signup") && !password) return fail("Enter your password.");
-    if ((mode === "signup" || mode === "newkey") && password.length < 6) return fail("Password must be at least 6 characters.");
-    if (mode === "newkey" && password !== again) return fail("The two passwords do not match.");
-    if ((mode === "confirm" || mode === "otp") && digits.length !== 6) return fail("Enter the 6-digit code from your email.");
+    if ((view === "signin" || view === "signup") && !password) return fail("Enter your password.");
+    if ((view === "signup" || view === "newkey") && password.length < 6) return fail("Password must be at least 6 characters.");
+    if (view === "newkey" && password !== again) return fail("The two passwords do not match.");
+    if ((view === "confirm" || view === "otp") && digits.length !== 6) return fail("Enter the 6-digit code from your email.");
     setBusy("form");
     try {
-      if (mode === "signin") await signIn();
-      else if (mode === "signup" || mode === "forgot") {
-        const sent = await otpApi({ action: mode === "signup" ? "signup-send" : "send", email: mail });
+      if (view === "signin") await signIn();
+      else if (view === "signup" || view === "forgot") {
+        const sent = await otpApi({ action: view === "signup" ? "signup-send" : "send", email: mail });
         setTicket(sent.ticket ?? "");
+        setDir("fwd");
         setCode("");
-        setMode(mode === "signup" ? "confirm" : "otp");
-        setInfo(`We sent a 6-digit code to ${mail}.`);
-      } else if (mode === "confirm") {
+        setFocus(null);
+        setView(view === "signup" ? "confirm" : "otp");
+      } else if (view === "confirm") {
         await otpApi({ action: "signup", email: mail, password, code: digits, ticket });
         await signIn();
-      } else if (mode === "otp") {
+      } else if (view === "otp") {
         const ok = await otpApi({ action: "verify", email: mail, code: digits, ticket });
         setTicket(ok.resetTicket ?? "");
         setPassword("");
         setAgain("");
-        setMode("newkey");
+        setDir("fwd");
+        setView("newkey");
       } else {
         await otpApi({ action: "reset", email: mail, password, ticket });
         await signIn();
@@ -194,7 +242,7 @@ export function AuraMaxWelcome() {
     setError(null);
     setBusy("form");
     try {
-      const sent = await otpApi({ action: mode === "confirm" ? "signup-send" : "send", email: email.trim() });
+      const sent = await otpApi({ action: view === "confirm" ? "signup-send" : "send", email: email.trim() });
       setTicket(sent.ticket ?? "");
       setCode("");
       setInfo("A new code is on its way.");
@@ -204,8 +252,7 @@ export function AuraMaxWelcome() {
     setBusy(null);
   };
 
-  const entry = mode === "signin" || mode === "signup";
-  const codeStep = mode === "confirm" || mode === "otp";
+  const codeStep = view === "confirm" || view === "otp";
   const pose: MaxPose =
     flash ??
     (busy
@@ -216,157 +263,272 @@ export function AuraMaxWelcome() {
           ? "look"
           : codeStep
             ? "code"
-            : mode === "signup"
+            : view === "signup"
               ? "cheer"
               : "idle");
   const look = Math.min(email.length, 26) / 13 - 1;
-  const copy = COPY[mode];
   const locked = busy !== null;
+  const progress = PROGRESS[view];
+  const score = passwordScore(password);
 
-  const passwordField = (value: string, set: (v: string) => void, label: string, fresh: boolean): ReactNode => (
-    <div className="mx-welcome-field">
-      <Lock size={17} />
+  const field = (
+    id: string,
+    label: string,
+    Icon: LucideIcon,
+    input: ReactNode,
+    filled: boolean,
+    extra?: ReactNode,
+  ): ReactNode => (
+    <div className="mx-gate-field" data-filled={filled}>
+      <Icon size={18} aria-hidden="true" />
+      {input}
+      <label htmlFor={id}>{label}</label>
+      {extra}
+    </div>
+  );
+  const emailField = (readOnly: boolean): ReactNode =>
+    field(
+      "mx-gate-email",
+      "Email address",
+      Mail,
       <input
+        id="mx-gate-email"
+        type="email"
+        autoComplete="username"
+        placeholder=" "
+        value={email}
+        disabled={locked || readOnly}
+        onFocus={() => setFocus("email")}
+        onBlur={() => setFocus(null)}
+        onChange={(e) => { setError(null); setEmail(e.target.value); }}
+      />,
+      email !== "",
+    );
+  const passwordField = (id: string, value: string, set: (v: string) => void, label: string, fresh: boolean): ReactNode =>
+    field(
+      id,
+      label,
+      Lock,
+      <input
+        id={id}
         type={show ? "text" : "password"}
-        aria-label={label}
         autoComplete={fresh ? "new-password" : "current-password"}
-        placeholder={label}
+        placeholder=" "
         value={value}
         disabled={locked}
         onFocus={() => setFocus("password")}
         onBlur={() => setFocus(null)}
-        onChange={(e) => set(e.target.value)}
-      />
-      {/* Keeps the cursor in the box, so the character peeks instead of popping back up. */}
+        onChange={(e) => { setError(null); set(e.target.value); }}
+      />,
+      value !== "",
+      // Keeps the cursor in the box, so the character peeks instead of popping back up.
       <button type="button" aria-label={show ? "Hide password" : "Show password"} onMouseDown={(e) => e.preventDefault()} onClick={() => setShow((v) => !v)}>
-        {show ? <EyeOff size={17} /> : <Eye size={17} />}
-      </button>
-    </div>
+        {show ? <EyeOff size={18} /> : <Eye size={18} />}
+      </button>,
+    );
+  const googleButton = (
+    <button type="button" className="mx-gate-google" disabled={locked} onClick={() => void google()}>
+      <GoogleMark />
+      {busy === "google" ? "Opening Google…" : "Continue with Google"}
+    </button>
+  );
+  const notices = (
+    <>
+      {info && !error && (
+        <p role="status" className="mx-gate-info">
+          {info}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mx-gate-error">
+          {error}
+        </p>
+      )}
+    </>
   );
 
   return (
-    <div className="max-workspace mx-signin mx-welcome mx-auth">
-      <WelcomeSky />
-      <div className="mx-auth-grid">
-        <div className="mx-auth-panel mx-rise">
-          <MaxAuthStage pose={pose} look={look} />
-          <form className="mx-welcome-card" onSubmit={submit} noValidate>
-            <h2 className="mx-auth-title">{copy.title}</h2>
-            <p className="mx-auth-sub">{copy.sub}</p>
-            {entry && (
-              <div className="mx-auth-tabs" role="tablist" aria-label="Sign in or create an account" data-mode={mode}>
-                <button type="button" role="tab" aria-selected={mode === "signin"} disabled={locked} onClick={() => go("signin")}>
-                  Sign in
-                </button>
-                <button type="button" role="tab" aria-selected={mode === "signup"} disabled={locked} onClick={() => go("signup")}>
-                  Create account
-                </button>
-              </div>
+    <div className="max-workspace mx-gate" data-view={view} data-pose={pose}>
+      <section className="mx-gate-scene" style={{ "--mx-look": look } as CSSProperties}>
+        <div className="mx-gate-sky" aria-hidden="true">
+          <i />
+          <i />
+          <span className="mx-gate-cloud" />
+          <span className="mx-gate-cloud" />
+          <span className="mx-gate-cloud" />
+          <b />
+          <b />
+          <b />
+          <b />
+          <b />
+          <b />
+        </div>
+        <div className="mx-gate-brand">
+          <AuraMaxBrand size={34} />
+          <strong>MAX</strong>
+          <small>by Neuron</small>
+        </div>
+        <div className="mx-gate-pitch">
+          <h2>Your AI agent that keeps working.</h2>
+          <p>Hand MAX the research, the plan or the follow-up. It works on it while you get on with your day.</p>
+        </div>
+        <div className="mx-gate-hero" aria-hidden="true">
+          <span className="mx-gate-orbit" />
+          <span className="mx-gate-orbit" />
+          <span className="mx-gate-glow" />
+          {NOTES.map(({ Icon, text }) => (
+            <span className="mx-gate-note" key={text}>
+              <Icon size={14} />
+              {text}
+              <Check size={13} />
+            </span>
+          ))}
+          <span className="mx-gate-figure">
+            <AuraMaxBrand size={260} />
+          </span>
+          <span className="mx-gate-fly">
+            <svg viewBox="0 0 32 26" width="30" height="26">
+              <path className="mx-wing" d="M15 13C12 4 4 1 2 5s3 9 13 8Zm0 0c-6 1-9 5-7 8s7 0 7-8Z" fill="currentColor" />
+              <path className="mx-wing mx-wing-r" d="M17 13C20 4 28 1 30 5s-3 9-13 8Zm0 0c6 1 9 5 7 8s-7 0-7-8Z" fill="currentColor" />
+              <path d="M16 7v13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </span>
+          <span className="mx-gate-say" key={SAY[pose]}>
+            {SAY[pose]}
+          </span>
+          <span className="mx-gate-bank" />
+        </div>
+      </section>
+
+      <main className="mx-gate-sheet">
+        <span className="mx-gate-grab" aria-hidden="true" />
+        {view !== "start" && (
+          <div className="mx-gate-bar">
+            <button type="button" className="mx-gate-back" aria-label="Back" disabled={locked} onClick={() => go(BACK[view])}>
+              <ArrowLeft size={19} />
+            </button>
+            {progress && (
+              <span className="mx-gate-dots" role="img" aria-label={`Step ${progress[0]} of ${progress[1]}`}>
+                {Array.from({ length: progress[1] }, (_, i) => (
+                  <i key={i} data-on={i < progress[0]} />
+                ))}
+              </span>
             )}
-            <div className="mx-auth-fields" key={mode}>
-              {mode !== "newkey" && (
-                <label className="mx-welcome-field">
-                  <Mail size={17} />
-                  <span className="sr-only">Email address</span>
-                  <input
-                    type="email"
-                    autoComplete="username"
-                    placeholder="Email address"
-                    value={email}
-                    disabled={locked || codeStep}
-                    onFocus={() => setFocus("email")}
-                    onBlur={() => setFocus(null)}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </label>
+          </div>
+        )}
+        {view === "start" ? (
+          <div className="mx-gate-step" data-dir={dir} key="start">
+            <h1 className="mx-gate-title mx-gate-title-big">
+              Meet <em>MAX</em>.
+            </h1>
+            <p className="mx-gate-sub">Your AI agent that keeps working, even after you close the app.</p>
+            <div className="mx-gate-actions">
+              {googleButton}
+              <button type="button" className="mx-gate-go" disabled={locked} onClick={() => go("signin")}>
+                <Mail size={18} />
+                Sign in with email
+              </button>
+              <button type="button" className="mx-gate-ghost" disabled={locked} onClick={() => go("signup")}>
+                Create a free account
+                <ArrowRight size={17} />
+              </button>
+            </div>
+            {notices}
+            <small className="mx-gate-fine">One account for AURA and MAX. Your tasks stay private.</small>
+          </div>
+        ) : (
+          <form className="mx-gate-step" data-dir={dir} key={view} onSubmit={submit} noValidate>
+            <h1 className="mx-gate-title">{COPY[view].title}</h1>
+            <p className="mx-gate-sub">
+              {codeStep ? (
+                <>
+                  We emailed a 6-digit code to <strong>{email.trim()}</strong>.
+                </>
+              ) : (
+                COPY[view].sub
               )}
-              {(entry || mode === "newkey") && passwordField(password, setPassword, mode === "signin" ? "Password" : mode === "signup" ? "Create a password" : "New password", mode !== "signin")}
-              {mode === "newkey" && passwordField(again, setAgain, "Repeat new password", true)}
+            </p>
+            <div className="mx-gate-fields">
+              {(view === "signin" || view === "signup" || view === "forgot") && emailField(false)}
+              {view === "signin" && passwordField("mx-gate-pass", password, setPassword, "Password", false)}
+              {view === "signup" && passwordField("mx-gate-pass", password, setPassword, "Create a password", true)}
+              {view === "newkey" && passwordField("mx-gate-pass", password, setPassword, "New password", true)}
+              {view === "newkey" && passwordField("mx-gate-again", again, setAgain, "Repeat new password", true)}
+              {(view === "signup" || view === "newkey") && (
+                <div className="mx-gate-strength" data-score={score} role="img" aria-label={score ? `Password strength: ${SCORE_WORD[score]}` : "Password strength"}>
+                  <span>
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <small>{score ? SCORE_WORD[score] : "At least 6 characters"}</small>
+                </div>
+              )}
               {codeStep && (
-                <label className="mx-welcome-field mx-auth-code">
-                  <KeyRound size={17} />
-                  <span className="sr-only">6-digit code</span>
+                <div className="mx-gate-otp" data-focus={focus === "code"}>
                   <input
+                    aria-label="6-digit code"
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    placeholder="000000"
                     maxLength={6}
                     value={code}
                     disabled={locked}
+                    autoFocus
                     onFocus={() => setFocus("code")}
                     onBlur={() => setFocus(null)}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    onChange={(e) => { setError(null); setCode(e.target.value.replace(/\D/g, "").slice(0, 6)); }}
                   />
-                </label>
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <span key={i} aria-hidden="true" data-on={i < code.length} data-cur={i === Math.min(code.length, 5)}>
+                      {code[i] ?? ""}
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
-            {info && !error && (
-              <p role="status" className="mx-auth-info">
-                {info}
-              </p>
+            {view === "signin" && (
+              <button type="button" className="mx-gate-link mx-gate-forgot" disabled={locked} onClick={() => go("forgot")}>
+                Forgot password?
+              </button>
             )}
-            {error && (
-              <p role="alert" className="mx-welcome-error">
-                {error}
-              </p>
-            )}
-            <button type="submit" className="mx-welcome-go" disabled={locked}>
-              {busy === "form" ? copy.going : copy.go}
+            {notices}
+            <button type="submit" className="mx-gate-go" disabled={locked}>
+              {busy === "form" ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" />
+                  {COPY[view].going}
+                </>
+              ) : (
+                <>
+                  {COPY[view].go}
+                  <ArrowRight size={18} />
+                </>
+              )}
             </button>
-            {entry ? (
+            {(view === "signin" || view === "signup") && (
               <>
-                <div className="mx-welcome-or">or</div>
-                <button type="button" className="mx-google" disabled={locked} onClick={() => void google()}>
-                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
-                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
-                    <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
-                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
-                  </svg>
-                  {busy === "google" ? "Opening Google…" : "Continue with Google"}
-                </button>
-                {mode === "signin" && (
-                  <button type="button" className="mx-auth-link" disabled={locked} onClick={() => go("forgot")}>
-                    Forgot password?
+                <div className="mx-gate-or">or</div>
+                {googleButton}
+                <p className="mx-gate-switch">
+                  {view === "signin" ? "New to MAX?" : "Already have an account?"}{" "}
+                  <button type="button" className="mx-gate-link" disabled={locked} onClick={() => go(view === "signin" ? "signup" : "signin")}>
+                    {view === "signin" ? "Create an account" : "Sign in"}
                   </button>
-                )}
+                </p>
               </>
-            ) : (
-              <div className="mx-auth-links">
-                <button type="button" className="mx-auth-link" disabled={locked} onClick={() => go("signin")}>
-                  <ArrowLeft size={15} />
-                  Back to sign in
+            )}
+            {codeStep && (
+              <p className="mx-gate-switch">
+                Nothing arrived?{" "}
+                <button type="button" className="mx-gate-link" disabled={locked} onClick={() => void resend()}>
+                  Send a new code
                 </button>
-                {codeStep && (
-                  <button type="button" className="mx-auth-link" disabled={locked} onClick={() => void resend()}>
-                    Send a new code
-                  </button>
-                )}
-              </div>
+              </p>
             )}
           </form>
-        </div>
-        <div className="mx-auth-intro mx-rise" style={{ "--i": 2 } as CSSProperties}>
-          <span className="mx-auth-eyebrow">MAX by Neuron</span>
-          <h1>Your AI agent that keeps working.</h1>
-          <p className="mx-auth-lead">Hand MAX the research, the plan or the follow-up. It works on it while you get on with your day.</p>
-          <div className="mx-welcome-chips">
-            <span>
-              <Search size={14} />
-              Deep research
-            </span>
-            <span>
-              <CalendarCheck size={14} />
-              Plans and goals
-            </span>
-            <span>
-              <Sparkles size={14} />
-              Works while you are away
-            </span>
-          </div>
-          <small>One account for AURA and MAX. Your tasks stay private.</small>
-        </div>
-      </div>
+        )}
+      </main>
     </div>
   );
 }

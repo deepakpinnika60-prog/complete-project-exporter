@@ -1,3 +1,9 @@
+## Upgrade popup, new MAX sign-in, Muse comparison (29 Dec, latest)
+- [x] MAX has its own blue and white upgrade sheet; it opens only when the free daily tasks are used up or Upgrade is tapped (a "tasks already running" message no longer opens it). AURA no longer re-opens the offer on every message when a saved Ultra model has no active plan.
+- [x] MAX sign-in and sign-up rebuilt: scene with the character on top, step-by-step sheet (start, sign in, create account, 6-box code, new password), strength meter, side by side on desktop.
+- [x] Added from the Muse comparison: Jump to latest in chat; Feed posts get Let's do it, Why this is in your feed and Remove from feed; Goals options (subtitles, order, completed goals).
+- [ ] Still different from Muse: no animated feature tour in Ideas; Feed posts come from the owner's own tasks (Muse writes posts from interests); devices list, alarms, dances with music, phone Calendar/Contacts/Health/Home and Meta-only connectors depend on a native app or outside companies.
+- [ ] Not done from here: a real payment, a real sign-up email code, Google sign-in on a real phone.
 # Current completion tasks
 ## MAX blue and white, new welcome and sign-in (28 Dec, latest)
 - [x] MAX is blue and white in light and midnight blue in dark; the owner's MAX character replaces the ember (face in small places, whole figure in large ones) and is the app, tab and phone-app icon.

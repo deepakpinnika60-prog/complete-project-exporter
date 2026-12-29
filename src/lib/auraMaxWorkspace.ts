@@ -46,6 +46,10 @@ export const workspaceRecordSchema = z.discriminatedUnion("kind", [
       .record(z.string().max(60), z.string().max(8))
       .refine((v) => Object.keys(v).length <= 300, "Too many reactions"),
     likes: z.array(z.string().uuid()).max(300),
+    hidden: z.array(z.string().uuid()).max(300).default([]),
+    goalView: z
+      .object({ subtitles: z.boolean(), trackingFirst: z.boolean(), completed: z.boolean() })
+      .default({ subtitles: true, trackingFirst: true, completed: false }),
     mode: z.enum(["system", "light", "dark"]).default("system"),
     avatarSize: z.enum(["small", "medium", "large"]).default("medium"),
     avatarBg: z.enum(["none", "blue", "mint", "peach", "lilac", "sand"]).default("none"),
@@ -122,6 +126,8 @@ export const DEFAULT_MAX_PREFS: MaxPrefs = {
   notify: false,
   reactions: {},
   likes: [],
+  hidden: [],
+  goalView: { subtitles: true, trackingFirst: true, completed: false },
   mode: "system",
   avatarSize: "medium",
   avatarBg: "none",
@@ -174,6 +180,23 @@ export function withLike(prefs: MaxPrefs, taskId: string): MaxPrefs {
     ? prefs.likes.filter((id) => id !== taskId)
     : [...prefs.likes, taskId].slice(-300);
   return { ...prefs, likes };
+}
+/** Takes a finished post out of the Feed. The task and its files stay in the chat and the Library. */
+export function withHidden(prefs: MaxPrefs, taskId: string): MaxPrefs {
+  return prefs.hidden.includes(taskId) ? prefs : { ...prefs, hidden: [...prefs.hidden, taskId].slice(-300) };
+}
+/** Why a post is in the Feed, in one plain sentence. */
+export function feedPostReason(task: Pick<AuraMaxTask, "status" | "repeat" | "parent_id">, liked: boolean): string {
+  const from = task.repeat ? `a ${task.repeat} task you scheduled` : task.parent_id ? "a follow-up you asked for" : "a task you gave MAX";
+  const state =
+    task.status === "done"
+      ? "finished"
+      : task.status === "failed"
+        ? "needs your attention"
+        : task.status === "cancelled"
+          ? "was stopped"
+          : "is running now";
+  return `This is ${from}, and it ${state}.${liked ? " You liked it." : ""}`;
 }
 export type MaxTaskLink = Extract<WorkspaceRow, { kind: "link" }>;
 export type MaxRule = { id: string; text: string; created_at: string };

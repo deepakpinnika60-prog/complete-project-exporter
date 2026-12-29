@@ -21,6 +21,7 @@ import {
   FolderOpen,
   Globe,
   Heart,
+  Info,
   Laptop,
   Layers,
   List,
@@ -53,13 +54,16 @@ import { splitHandoffs, employeeLabel } from "@/lib/maxEmployees";
 import { isActive } from "@/lib/maxCore";
 import {
   goalTasks,
+  feedPostReason,
   DEFAULT_FEED_PROMPT,
+  DEFAULT_MAX_PREFS,
   DEFAULT_MAX_SOUL,
   MAX_UPLOAD_STEP,
   libraryFiles,
   type AuraMaxTask,
   type MaxCall,
   type MaxObjective,
+  type MaxPrefs,
   type MaxRule,
   type MaxTaskLink,
   type WorkspaceRecord,
@@ -178,12 +182,20 @@ export function MaxFeedPost({
   onOpen,
   liked,
   onLike,
+  onDo,
+  onHide,
 }: {
   task: AuraMaxTask;
   onOpen: (id: string) => void;
   liked?: boolean;
   onLike?: (id: string) => void;
+  /** Goes ahead with the next step MAX suggested for this post. */
+  onDo?: (id: string, next: string) => void;
+  /** Takes a finished post out of the Feed. */
+  onHide?: (id: string) => void;
 }) {
+  const [why, setWhy] = useState(false);
+  const next = task.status === "done" ? task.suggestions?.[0] : undefined;
   const live = isActive(task.status);
   const completed = task.plan.filter((s) => s.status === "done").length;
   const label = employeeLabel(task.goal);
@@ -233,11 +245,33 @@ export function MaxFeedPost({
               <Heart size={18} strokeWidth={1.8} fill={liked ? "currentColor" : "none"} />
             </button>
           )}
+          {onDo && next && (
+            <button type="button" className="mx-post-do" aria-label={`Let's do it: ${next}`} onClick={() => onDo(task.id, next)}>
+              <ArrowRight size={17} strokeWidth={1.8} />
+              Let's do it
+            </button>
+          )}
           <small>
             {task.artifacts.length ? `${task.artifacts.length} files · ` : ""}
             {postAge(task.updated_at)}
           </small>
+          <button type="button" className="mx-post-info" aria-label={`Why ${label} is in your feed`} aria-expanded={why} onClick={() => setWhy((v) => !v)}>
+            <Info size={17} strokeWidth={1.8} />
+          </button>
         </div>
+        {why && (
+          <div className="mx-post-why" role="note">
+            <strong>Why this is in your feed</strong>
+            <span>{feedPostReason(task, !!liked)}</span>
+            {next && <span>Suggested next: {next}</span>}
+            {onHide && task.status === "done" && (
+              <button type="button" onClick={() => onHide(task.id)}>
+                <Trash2 size={15} />
+                Remove from feed
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </article>
   );
@@ -362,7 +396,14 @@ export function MaxFeed({
   onLike,
   prompt,
   onPrompt,
+  hidden,
+  onHide,
+  onDo,
 }: {
+  /** Finished posts the owner removed from the Feed. */
+  hidden?: string[];
+  onHide?: (id: string) => void;
+  onDo?: (id: string, next: string) => void;
   likes?: string[];
   onLike?: (id: string) => void;
   /** What the brief asks for, and how the owner rewrites it. */
@@ -376,7 +417,11 @@ export function MaxFeed({
   onGoals: () => void;
   loaded: boolean;
 }) {
-  const { live, done, attention, upcoming, objectives } = maxFeedPulse(tasks, goals, links, new Date());
+  const { live, done: finished, attention, upcoming, objectives } = maxFeedPulse(tasks, goals, links, new Date());
+  const done = finished.filter((t) => !hidden?.includes(t.id));
+  const post = (t: AuraMaxTask) => (
+    <MaxFeedPost key={t.id} task={t} onOpen={onOpen} liked={likes?.includes(t.id)} onLike={onLike} onDo={onDo} onHide={onHide} />
+  );
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const brief = prompt?.trim() || DEFAULT_FEED_PROMPT;
@@ -433,7 +478,7 @@ export function MaxFeed({
       <div className="mx-feed-stats">
         {[
           [Activity, "In progress", live.length],
-          [Check, "Completed", done.length],
+          [Check, "Completed", finished.length],
           [ShieldCheck, "To review", attention.length],
         ].map(([I, label, value]) => {
           const Icon = I as typeof Activity;
@@ -463,23 +508,19 @@ export function MaxFeed({
           <h2>
             In progress <span>{live.length}</span>
           </h2>
-          {live.map((t) => (
-            <MaxFeedPost key={t.id} task={t} onOpen={onOpen} liked={likes?.includes(t.id)} onLike={onLike} />
-          ))}
+          {live.map(post)}
         </section>
       )}
       {attention.length > 0 && (
         <section className="mx-panel-section">
           <h2>Waiting on you</h2>
-          {attention.map((t) => (
-            <MaxFeedPost key={t.id} task={t} onOpen={onOpen} liked={likes?.includes(t.id)} onLike={onLike} />
-          ))}
+          {attention.map(post)}
         </section>
       )}
       <section className="mx-panel-section">
         <h2>Finished work</h2>
         {done.length ? (
-          done.map((t) => <MaxFeedPost key={t.id} task={t} onOpen={onOpen} liked={likes?.includes(t.id)} onLike={onLike} />)
+          done.map(post)
         ) : (
           <MaxEmpty
             title={loaded ? "Your feed starts with your first task" : "Your saved feed needs an account"}
@@ -507,7 +548,12 @@ export function MaxGoals({
   onDelete,
   onStart,
   onOpen,
+  view = DEFAULT_MAX_PREFS.goalView,
+  onView,
 }: {
+  /** How the Goals screen is laid out, and how the owner changes it. */
+  view?: MaxPrefs["goalView"];
+  onView?: (view: MaxPrefs["goalView"]) => void;
   goals: MaxObjective[];
   tasks: AuraMaxTask[];
   links: MaxTaskLink[];
@@ -543,16 +589,38 @@ export function MaxGoals({
       setBusy(false);
     }
   }
+  const shown = goals.filter((g) => (g.status === "done") === view.completed);
   return (
-    <>
-      <MaxSectionTitle title="Goals" />
+    <div className="mx-goals" data-order={view.trackingFirst ? "tracking" : "goals"} data-subtitles={view.subtitles}>
+      <MaxSectionTitle title="Goals">
+        {onView && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="mx-circle" aria-label="Goals options">
+                <Ellipsis size={20} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-workspace mx-pop">
+              <DropdownMenuItem onSelect={() => onView({ ...view, subtitles: !view.subtitles })}>
+                {view.subtitles ? "Hide subtitles" : "Show subtitles"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onView({ ...view, trackingFirst: !view.trackingFirst })}>
+                {view.trackingFirst ? "Show goals first" : "Show tracking first"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onView({ ...view, completed: !view.completed })}>
+                {view.completed ? "Goals in progress" : "Completed goals"}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </MaxSectionTitle>
       <section className="mx-goal-block" aria-label="Tracked goals">
-        <h2>Tracking</h2>
-        {!goals.length ? (
-          <p>Nothing is being tracked yet</p>
+        <h2>{view.completed ? "Completed" : "Tracking"}</h2>
+        {!shown.length ? (
+          <p>{view.completed ? "No completed goals yet" : "Nothing is being tracked yet"}</p>
         ) : (
           <div className="mx-goal-list">
-            {goals.map((g) => {
+            {shown.map((g) => {
               const work = goalTasks(tasks, links, g.id);
               const done = work.filter((t) => t.status === "done").length;
               return (
@@ -574,8 +642,8 @@ export function MaxGoals({
                     </Button>
                   </div>
                   <h2>{g.title}</h2>
-                  <p>{g.notes || "Add context to guide the next task."}</p>
-                  <small>
+                  <p className="mx-goal-sub">{g.notes || "Add context to guide the next task."}</p>
+                  <small className="mx-goal-sub">
                     {g.target
                       ? `Target · ${new Date(g.target + "T12:00:00").toLocaleDateString("en-IN", { dateStyle: "medium" })}`
                       : "No target date"}
@@ -737,7 +805,7 @@ export function MaxGoals({
           </Button>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
 export type MaxSystemFile = {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_MAX_PREFS,
+  feedPostReason,
+  withHidden,
   decodeWorkspace,
   encodeWorkspace,
   appAllowed,
@@ -27,6 +29,21 @@ describe("MAX preferences", () => {
     expect(p.reactions["t0:a"]).toBeUndefined();
     expect(p.reactions["t304:a"]).toBe("🔥");
     expect(workspaceRecordSchema.safeParse(p).success).toBe(true);
+  });
+  it("removes a post from the feed once and keeps older saved settings valid", () => {
+    let p = withHidden(DEFAULT_MAX_PREFS, id(1));
+    p = withHidden(p, id(1));
+    expect(p.hidden).toEqual([id(1)]);
+    // Settings saved before these options existed still load, with the defaults filled in.
+    const { hidden: _h, goalView: _g, ...old } = DEFAULT_MAX_PREFS;
+    const loaded = workspaceRecordSchema.parse(old);
+    expect(loaded).toMatchObject({ hidden: [], goalView: { subtitles: true, trackingFirst: true, completed: false } });
+  });
+  it("says why a post is in the feed", () => {
+    expect(feedPostReason({ status: "done", repeat: null, parent_id: null }, false)).toBe("This is a task you gave MAX, and it finished.");
+    expect(feedPostReason({ status: "running", repeat: "daily", parent_id: null }, true)).toBe(
+      "This is a daily task you scheduled, and it is running now. You liked it.",
+    );
   });
   it("likes and unlikes a post", () => {
     let p = withLike(DEFAULT_MAX_PREFS, id(1));

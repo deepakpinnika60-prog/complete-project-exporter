@@ -1347,8 +1347,9 @@ function JarvisPage() {
       });
       if (!chatRes.ok) {
         if (chatRes.status === 403) {
-          setUpgradeFor("AURA Ultra");
-          setUpgradeOpen(true);
+          // The saved model is Ultra but the plan is not active: go back to Lite so the offer shows once, not on every message.
+          setAuraModel("AURA Lite");
+          askUpgrade("AURA Ultra isn't active on this account, so chat is back on AURA Lite.");
           throw new Error("Subscription required for this model.");
         }
         if (chatRes.status === 429) { const f = await chatRes.json().catch(() => ({})) as { error?: string; limit?: string }; if (f.limit) askUpgrade(f.error); throw new Error(f.error || "Rate limited. Try again in a moment."); }

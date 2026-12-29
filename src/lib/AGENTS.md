@@ -7,3 +7,5 @@
 - Phone-app Google sign-in (src/lib/appHandoff.ts, appSignIn.ts, /app-signin, /api/app-handoff): the app opens the phone browser, and the signed-in browser returns a one-time sign-in pass through the app link `<app id>://auth`, sealed to a key only that app install holds — Google blocks sign-in inside app windows, and a bare token in an app link could be caught by another app.
 
 - Google sign-in on the custom domain returns straight to the page that started it (/max, /app-signin), which needs the `<domain>/**` entry in the backend's allowed return list — the old detour through the home page relied on tab memory that phone browsers drop. Phone apps load the main domain for the same reason.
+
+- Upgrade offers open only from a server reply tagged `limit` (a used-up free allowance) or a feature-needs-Ultra 403, never from a bare 429 — busy or rate-limit replies are not upgrade moments. MAX uses AuraMaxUpgrade, not the AURA modal.

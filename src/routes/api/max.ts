@@ -126,7 +126,8 @@ export const Route = createFileRoute("/api/max")({
               // Launch trial: free users get a few MAX tasks a day.
               const { consumeTrial } = await import("@/lib/usage.server");
               const t = await consumeTrial(user.userId, "max");
-              if (!t.ok) return Response.json({ error: t.error }, { status: t.status });
+              // `limit` tells the app this is a used-up free allowance (the only refusal that offers an upgrade).
+              if (!t.ok) return Response.json({ error: t.error, ...(t.status === 429 ? { limit: "max" } : {}) }, { status: t.status });
             }
           }
           const { count } = await supabaseAdmin

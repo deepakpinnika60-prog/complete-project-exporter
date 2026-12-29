@@ -60,6 +60,7 @@ import {
   Search,
   Pause,
   Play,
+  ArrowDown,
   ArrowLeft,
   ArrowUp,
   History,
@@ -110,7 +111,7 @@ import {
   maxTheme,
 } from "@/components/AuraMaxSettings";
 import { Camera, Image as ImageIcon, UserPlus } from "lucide-react";
-import { DEFAULT_MAX_PREFS, DEFAULT_MAX_SOUL, withLike, withReaction, type MaxPrefs } from "@/lib/auraMaxWorkspace";
+import { DEFAULT_MAX_PREFS, DEFAULT_MAX_SOUL, withHidden, withLike, withReaction, type MaxPrefs } from "@/lib/auraMaxWorkspace";
 import { AuraMaxAppIcon } from "@/components/AuraMaxAppIcon";
 import { AuraMaxVoice } from "@/components/AuraMaxVoice";
 import { AuraMaxReminders } from "@/components/AuraMaxReminders";
@@ -120,7 +121,7 @@ import { FactCheckCard, SourceCards } from "@/components/MaxSources";
 import { GoogleApps, SendTo } from "@/components/MaxExtras";
 import { MaxSelfPanel } from "@/components/MaxSelfPanel";
 import { MaxProcess } from "@/components/ChatProcess";
-import { AuraUpgradeModal } from "@/components/AuraUpgradeModal";
+import { AuraMaxUpgrade, type MaxUpgradeAsk } from "@/components/AuraMaxUpgrade";
 import { shareUrl } from "@/lib/siteUrl";
 import { maxPhases } from "@/lib/maxPhases";
 import { ApprovalQueue, EmployeeBanner } from "@/components/MaxEmployees";
@@ -568,8 +569,9 @@ function MaxPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [goal, setGoal] = useState("");
   const [sending, setSending] = useState(false);
-  // Why the Ultra popup is open (free daily MAX tasks used up, or the user tapped Upgrade).
-  const [upgrade, setUpgrade] = useState<string | null>(null);
+  // Why MAX's upgrade sheet is open: a free limit was reached, or the person tapped Upgrade. Null keeps it closed.
+  const [upgrade, setUpgrade] = useState<MaxUpgradeAsk | null>(null);
+  const upgradeOpen = upgrade !== null;
   const [ultra, setUltra] = useState(true);
   useEffect(() => {
     if (signedIn !== true) return;
@@ -582,7 +584,8 @@ function MaxPage() {
       .limit(1)
       .maybeSingle()
       .then(({ data }) => setUltra(!!data));
-  }, [signedIn]);
+    // Checked again when the sheet closes, so a plan approved meanwhile shows without a reload.
+  }, [signedIn, upgradeOpen]);
   const [need, setNeed] = useState<string[]>([]);
   const [files, setFiles] = useState<MaxInput[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -592,6 +595,8 @@ function MaxPage() {
   const seen = useRef(new Map<string, string>());
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  // True while the chat is scrolled well above its newest message: offers "Jump to latest".
+  const [away, setAway] = useState(false);
   const [wide, setWide] = useState(false);
   const [showList, setShowList] = useState(false);
   const group = GROUPS.some((g) => g.name === search.category)
@@ -819,8 +824,9 @@ function MaxPage() {
         setNeed(j.needApps);
         return;
       }
-      if (r.status === 429 || r.status === 403) {
-        setUpgrade(j.error ?? "MAX's free tasks for today are used up.");
+      // Only a used-up free allowance opens the upgrade sheet; any other refusal is just a message.
+      if (j.limit) {
+        setUpgrade({ reason: j.error, limit: true });
         return;
       }
       if (!r.ok) {
@@ -850,8 +856,8 @@ function MaxPage() {
         setNeed(j.needApps);
         return "Not started: this task needs one of the user's apps connected first. Tell them to connect it on the screen, then ask again.";
       }
-      if (r.status === 429 || r.status === 403) {
-        setUpgrade(j.error ?? "MAX's free tasks for today are used up.");
+      if (j.limit) {
+        setUpgrade({ reason: j.error, limit: true });
         return `Not started: ${j.error ?? "the user's task limit is used up."}`;
       }
       if (!r.ok) return `Not started: ${j.error ?? "MAX could not start the task."}`;
@@ -1624,15 +1630,7 @@ function MaxPage() {
       data-pane={pane}
       style={{ "--mx-user": theme.bubble, "--mx-user-ink": theme.ink } as CSSProperties}
     >
-      <AuraUpgradeModal
-        open={upgrade !== null}
-        initial="AURA Ultra"
-        reason={upgrade || undefined}
-        onApproved={() => setUltra(true)}
-        onOpenChange={(v) => {
-          if (!v) setUpgrade(null);
-        }}
-      />
+      <AuraMaxUpgrade ask={upgrade} onClose={() => setUpgrade(null)} />
       <aside className="mx-sidebar">{rail}</aside>
       <main className="mx-main">
         <header className="mx-header">
@@ -1731,7 +1729,14 @@ function MaxPage() {
         )}
         <div className="mx-work-area">
           <div className="mx-body">
-            <div className="mx-content" ref={contentRef}>
+            <div
+              className="mx-content"
+              ref={contentRef}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 320);
+              }}
+            >
               {pane === "connectors" ? (
                 <AuraMaxConnectors
                   onBrowse={openBrowser}
@@ -2006,6 +2011,12 @@ function MaxPage() {
                     onGoals={() => setPane("goals")}
                     likes={prefs.likes}
                     onLike={(id) => void savePrefs(withLike(prefs, id))}
+                    hidden={prefs.hidden}
+                    onHide={(id) => void savePrefs(withHidden(prefs, id))}
+                    onDo={(id, next) => {
+                      openTask(id);
+                      setGoal(next);
+                    }}
                     onOpen={openTask}
                     onBrief={() => pickIdea(prefs.feedPrompt.trim() || DEFAULT_FEED_PROMPT)}
                     prompt={prefs.feedPrompt}
@@ -2020,6 +2031,8 @@ function MaxPage() {
                 </>
               ) : pane === "goals" ? (
                 <MaxGoals
+                  view={prefs.goalView}
+                  onView={(goalView) => void savePrefs({ ...prefs, goalView })}
                   goals={objectives}
                   tasks={tasks}
                   links={links}
@@ -2096,7 +2109,7 @@ function MaxPage() {
                     signedIn={signedIn === true}
                     initialGoal={browserGoal}
                     ultra={ultra}
-                    onUpgrade={setUpgrade}
+                    onUpgrade={(reason) => setUpgrade({ reason })}
                   />
                 </div>
               )}
@@ -2118,6 +2131,19 @@ function MaxPage() {
             </div>
             {pane === "chat" && (
               <div className="mx-composer-dock">
+                {away && !sel && (
+                  <button
+                    type="button"
+                    className="mx-jump"
+                    aria-label="Jump to latest"
+                    onClick={() => {
+                      const el = contentRef.current;
+                      el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+                    }}
+                  >
+                    <ArrowDown size={18} />
+                  </button>
+                )}
                 {hasMoreTasks && !current && (
                   <div className="mx-history-more">
                     <Button
@@ -2302,7 +2328,7 @@ function MaxPage() {
         email={email}
         scheduled={upcoming.length}
         reminders={records.filter((r) => r.kind === "reminder" && r.status === "scheduled").length}
-        onUpgrade={() => setUpgrade("")}
+        onUpgrade={() => setUpgrade({})}
         onConnectors={() => openHub("apps")}
         onBrowser={() => openBrowser()}
         onReminders={() => openHub("upcoming")}
