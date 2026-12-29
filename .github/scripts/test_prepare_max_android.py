@@ -19,6 +19,7 @@ class MaxAndroidTest(unittest.TestCase):
             shutil.copytree(ROOT / "android", root / "android", ignore=shutil.ignore_patterns(".git", "build", ".gradle"))
             (root / "public").mkdir()
             shutil.copyfile(ROOT / "public/max-icon-192.png", root / "public/max-icon-192.png")
+            shutil.copyfile(ROOT / "public/max-icon-foreground.png", root / "public/max-icon-foreground.png")
             module.prepare(root)
             app = root / "android/app"
             self.assertIn('applicationId "com.neuron.max"', (app / "build.gradle").read_text())
@@ -36,6 +37,11 @@ class MaxAndroidTest(unittest.TestCase):
             self.assertNotIn("registerPlugin", (app / "src/main/java/com/jarvis/voiceassistant/MainActivity.java").read_text())
             self.assertEqual(manifest.find("application").get(module.ANDROID + "allowBackup"), "false")
             self.assertEqual((app / "src/main/res/mipmap-mdpi/ic_launcher.png").read_bytes(), (ROOT / "public/max-icon-192.png").read_bytes())
+            # The launcher shows the MAX character picture; no drawn stand-in is left behind.
+            self.assertEqual((app / "src/main/res/drawable-nodpi/aura_max_foreground.png").read_bytes(), (ROOT / "public/max-icon-foreground.png").read_bytes())
+            self.assertFalse((app / "src/main/res/drawable/aura_max_foreground.xml").exists())
+            icon = ET.parse(app / "src/main/res/mipmap-anydpi-v26/ic_launcher.xml")
+            self.assertEqual(icon.find("foreground").get(module.ANDROID + "drawable"), "@drawable/aura_max_foreground")
         self.assertEqual((ROOT / "android/app/build.gradle").read_bytes(), original)
 
 

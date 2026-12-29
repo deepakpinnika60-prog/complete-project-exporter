@@ -51,15 +51,10 @@ def prepare(root: Path) -> None:
         if folder.name != "mipmap-anydpi-v26":
             for filename in ("ic_launcher.png", "ic_launcher_round.png"):
                 shutil.copyfile(root / "public/max-icon-192.png", folder / filename)
-    (res / "drawable/aura_max_foreground.xml").write_text('''<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-  <group android:translateX="25.2" android:translateY="24" android:scaleX="0.6" android:scaleY="0.6">
-    <path android:fillColor="#e0723f" android:pathData="M59,4C61,19 85,30 85,57C85,77 68,92 48,92C28,92 11,77 11,57C11,39 25,27 39,21C48,17 56,12 59,4Z" />
-    <path android:fillColor="#3dffffff" android:pathData="M23,46a12,6.5 -32 1,0 20,-10a12,6.5 -32 1,0 -20,10Z" />
-    <path android:fillColor="#2a1a12" android:pathData="M33.6,57a4.4,6 0 1,0 8.8,0a4.4,6 0 1,0 -8.8,0ZM53.6,57a4.4,6 0 1,0 8.8,0a4.4,6 0 1,0 -8.8,0Z" />
-    <path android:fillColor="#ffffff" android:pathData="M35,54.6a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0ZM55,54.6a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0Z" />
-    <path android:fillColor="#00000000" android:strokeColor="#2a1a12" android:strokeWidth="2.3" android:strokeLineCap="round" android:pathData="M42.5,68.5Q48,72.9 53.5,68.5" />
-  </group>
-</vector>''')
+    # The launcher and splash show the MAX character itself, never a redrawn stand-in.
+    nodpi = res / "drawable-nodpi"
+    nodpi.mkdir(exist_ok=True)
+    shutil.copyfile(root / "public/max-icon-foreground.png", nodpi / "aura_max_foreground.png")
     for filename in ("ic_launcher.xml", "ic_launcher_round.xml"):
         path = res / "mipmap-anydpi-v26" / filename
         tree = ET.parse(path)

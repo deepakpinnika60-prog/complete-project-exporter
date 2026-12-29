@@ -2095,3 +2095,27 @@ html.mx-dark .max-workspace .mx-welcome-go {background:var(--primary);}
  .max-workspace :is(.mx-live img,.mx-welcome-hero img,.mx-rise,.mx-welcome-sky i,.mx-welcome-sky b), .max-workspace :is(.mx-live,.mx-welcome-hero)::before, .max-workspace .mx-welcome-hero::after, .max-workspace .mx-welcome-go::after {animation:none;}
  .max-workspace .mx-welcome-sky b {opacity:.5;}
 }
+
+/* MAX polish: lists sit in cards, icon tiles stay in the blue family, empty states get a soft badge. */
+.max-workspace .mx-idea-list {margin-top:10px;padding:2px 14px;border-radius:18px;border:1px solid var(--border);background:var(--card);box-shadow:0 1px 2px #1320330a;}
+.max-workspace .mx-idea-row {align-items:center;transition:opacity .15s;}
+.max-workspace .mx-idea-row:last-child {border-bottom:0;}
+.max-workspace .mx-idea-row:active {opacity:.65;}
+.max-workspace .mx-idea-row>span:last-child {flex:1;min-width:0;}
+.max-workspace .mx-idea-row::after {content:"";flex-shrink:0;width:8px;height:8px;margin-right:4px;border-top:1.6px solid var(--mx-faint);border-right:1.6px solid var(--mx-faint);transform:rotate(45deg);}
+.max-workspace .mx-idea-row:nth-child(4n+2) .mx-idea-icon {background:#e7e6ff;color:#4a40bd;}
+.max-workspace .mx-idea-row:nth-child(4n+3) .mx-idea-icon {background:#dbf1f0;color:#146b69;}
+.max-workspace .mx-idea-row:nth-child(4n+4) .mx-idea-icon {background:#ece5fb;color:#6a3fb3;}
+html.mx-dark .max-workspace .mx-idea-row:nth-child(4n+2) .mx-idea-icon {background:#25234f;color:#b5afff;}
+html.mx-dark .max-workspace .mx-idea-row:nth-child(4n+3) .mx-idea-icon {background:#12322f;color:#7fd6cf;}
+html.mx-dark .max-workspace .mx-idea-row:nth-child(4n+4) .mx-idea-icon {background:#2e2249;color:#c9a9f5;}
+.max-workspace .mx-goal-categories button {grid-template-columns:36px minmax(0,1fr) 20px;gap:12px;margin-top:8px;padding:11px 14px;border-radius:14px;border:1px solid var(--border);background:var(--card);font-weight:500;box-shadow:0 1px 2px #1320330a;transition:border-color .15s,transform .1s;}
+.max-workspace .mx-goal-categories button:hover {border-color:var(--primary);}
+.max-workspace .mx-goal-categories button:active {transform:scale(.99);}
+.max-workspace .mx-goal-categories button svg:first-child {box-sizing:border-box;width:36px;height:36px;padding:8px;border-radius:10px;background:var(--mx-tint);color:var(--primary);}
+.max-workspace .mx-empty>svg {box-sizing:border-box;width:56px;height:56px;padding:15px;border-radius:18px;background:var(--mx-tint);color:var(--primary);}
+.max-workspace .mx-empty h3 {color:var(--foreground);}
+@media (min-width:768px) {
+ .max-workspace .mx-goal-categories {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;}
+ .max-workspace .mx-goal-categories>:is(h2,p) {grid-column:1/-1;}
+}
