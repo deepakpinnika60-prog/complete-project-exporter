@@ -90,6 +90,7 @@ export function MaxFilePlay({ file, compact }: { file: MadeFile; compact?: boole
 function MaxMiniApp({ file, onClose }: { file: MadeFile; onClose: () => void }) {
   const [doc, setDoc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [broken, setBroken] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const state = useRef<Record<string, unknown>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -103,6 +104,7 @@ function MaxMiniApp({ file, onClose }: { file: MadeFile; onClose: () => void }) 
     };
     const onMessage = (e: MessageEvent) => {
       const d = e.data as { t?: string; op?: string; key?: string; value?: unknown; id?: number } | null;
+      if (d?.t === "max-app-error" && e.source === frame.current?.contentWindow) { setBroken(true); return; }
       if (!d || d.t !== "max-store" || e.source !== frame.current?.contentWindow || typeof d.key !== "string") return;
       let value: unknown = null;
       if (d.op === "set") {
@@ -121,7 +123,10 @@ function MaxMiniApp({ file, onClose }: { file: MadeFile; onClose: () => void }) 
         if (off) return;
         const s = (saved as { state?: unknown }).state;
         state.current = s && typeof s === "object" && !Array.isArray(s) ? (s as Record<string, unknown>) : {};
-        setDoc(framedApp(html));
+        // Apps written against the App Kit get it added here, so saved apps stay small and always use the current kit.
+        const { appKitTags, usesAppKit } = await import("@/lib/appKit");
+        if (off) return;
+        setDoc(framedApp(html, { state: state.current, ...(usesAppKit(html) ? { kit: appKitTags(window.location.origin) } : {}) }));
       } catch {
         if (!off) setFailed(true);
       }
@@ -137,7 +142,7 @@ function MaxMiniApp({ file, onClose }: { file: MadeFile; onClose: () => void }) 
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-workspace mx-dialog mx-app-dialog">
         <DialogTitle>{file.name.replace(/\.html?$/i, "").replace(/-/g, " ")}</DialogTitle>
-        <DialogDescription>Built by MAX. What you enter is saved to your account.</DialogDescription>
+        <DialogDescription>{broken ? "Part of this app hit a problem. Ask MAX in a follow-up to fix it and it will rebuild the app." : "Built by MAX. What you enter is saved to your account."}</DialogDescription>
         {failed ? (
           <p className="mx-footnote" role="alert">This app couldn't be opened. Try again.</p>
         ) : doc ? (

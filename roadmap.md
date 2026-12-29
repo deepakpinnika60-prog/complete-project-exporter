@@ -1,3 +1,13 @@
+## MAX: existing abilities tested for real and repaired (29 Dec, latest)
+- [x] Working with the app closed: a real test task showed the old background job was cut off after 5 seconds every time, so tasks stalled. New background runner added (the database calls MAX back and stays connected for minutes, then continues by itself). In the test copy the stuck task finished in 29 seconds through the new runner.
+- [ ] Proof on the live site: needs the site published; then one task is started with no app open and watched until it finishes.
+- [x] MAX's own computer: one lasting computer per person that sleeps and wakes with its files, installed tools and memory (tested: second run read the first run's file and variable). Each task has a lasting folder; the code step is told which files are already there.
+- [x] Website work: pressing now has three ways (click, scripted press, tap) and knows when a tick box or field changed; controls inside web components and search-as-you-type dropdowns are found; cookie bars are put away. Tested on 5 real sites. A password page: MAX fills the user name and stops for the owner. A form: MAX fills it and stops before Submit.
+- [x] Mini apps: built with the full design kit and enough room to finish (the old limit cut apps off). A real gym tracker was built and tapped through on a phone-size screen; saved entries go to the account.
+- [x] Google apps (Gmail, Calendar, Drive): connecting failed because one setting was missing; MAX no longer depends on it. Google accepts the return address. A real connect with the owner's Google account is not done from here.
+- [x] Old failing Office-file test fixed; all tests pass.
+- [ ] Not checked from here: OTP take-over on a real site with a real code, a mini app opened inside the owner's MAX, a real Google connect.
+- [ ] Not built this time: watching Gmail/Calendar by itself and acting before being asked, morning audio briefing on a schedule, one-time card payments, Zomato/Swiggy/Blinkit ordering, WhatsApp, Chrome extension.
 ## Muse big abilities, checked against Muse's own pages (29 Dec, latest)
 - [x] Log out from MAX now lands on MAX's own sign-in, not the AURA one.
 - [x] Podcasts: MAX records a two-host episode and plays it in the task and the Library (a real 57-second episode was recorded and played in the test browser).

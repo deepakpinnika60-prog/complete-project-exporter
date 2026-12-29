@@ -57,6 +57,7 @@ import { Route as ApiPublicAppPhotoRouteImport } from './routes/api/public/app-p
 import { Route as ApiPublicErrorReportRouteImport } from './routes/api/public/error-report'
 import { Route as ApiPublicImgRouteImport } from './routes/api/public/img'
 import { Route as ApiPublicInngestRouteImport } from './routes/api/public/inngest'
+import { Route as ApiPublicMaxRunRouteImport } from './routes/api/public/max-run'
 import { Route as MaxShareShareIdRouteImport } from './routes/max_.share.$shareId'
 import { Route as ApiOauthGoogleCallbackRouteImport } from './routes/api/oauth/google/callback'
 import { Route as ApiPublicCronBugScanRouteImport } from './routes/api/public/cron/bug-scan'
@@ -308,6 +309,11 @@ const ApiPublicInngestRoute = ApiPublicInngestRouteImport.update({
   path: '/api/public/inngest',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMaxRunRoute = ApiPublicMaxRunRouteImport.update({
+  id: '/api/public/max-run',
+  path: '/api/public/max-run',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MaxShareShareIdRoute = MaxShareShareIdRouteImport.update({
   id: '/max_/share/$shareId',
   path: '/max/share/$shareId',
@@ -414,6 +420,7 @@ export interface FileRoutesByFullPath {
   '/api/public/error-report': typeof ApiPublicErrorReportRoute
   '/api/public/img': typeof ApiPublicImgRoute
   '/api/public/inngest': typeof ApiPublicInngestRoute
+  '/api/public/max-run': typeof ApiPublicMaxRunRoute
   '/max/share/$shareId': typeof MaxShareShareIdRoute
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
   '/api/public/cron/bug-scan': typeof ApiPublicCronBugScanRoute
@@ -474,6 +481,7 @@ export interface FileRoutesByTo {
   '/api/public/error-report': typeof ApiPublicErrorReportRoute
   '/api/public/img': typeof ApiPublicImgRoute
   '/api/public/inngest': typeof ApiPublicInngestRoute
+  '/api/public/max-run': typeof ApiPublicMaxRunRoute
   '/max/share/$shareId': typeof MaxShareShareIdRoute
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
   '/api/public/cron/bug-scan': typeof ApiPublicCronBugScanRoute
@@ -535,6 +543,7 @@ export interface FileRoutesById {
   '/api/public/error-report': typeof ApiPublicErrorReportRoute
   '/api/public/img': typeof ApiPublicImgRoute
   '/api/public/inngest': typeof ApiPublicInngestRoute
+  '/api/public/max-run': typeof ApiPublicMaxRunRoute
   '/max_/share/$shareId': typeof MaxShareShareIdRoute
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
   '/api/public/cron/bug-scan': typeof ApiPublicCronBugScanRoute
@@ -597,6 +606,7 @@ export interface FileRouteTypes {
     | '/api/public/error-report'
     | '/api/public/img'
     | '/api/public/inngest'
+    | '/api/public/max-run'
     | '/max/share/$shareId'
     | '/api/oauth/google/callback'
     | '/api/public/cron/bug-scan'
@@ -657,6 +667,7 @@ export interface FileRouteTypes {
     | '/api/public/error-report'
     | '/api/public/img'
     | '/api/public/inngest'
+    | '/api/public/max-run'
     | '/max/share/$shareId'
     | '/api/oauth/google/callback'
     | '/api/public/cron/bug-scan'
@@ -717,6 +728,7 @@ export interface FileRouteTypes {
     | '/api/public/error-report'
     | '/api/public/img'
     | '/api/public/inngest'
+    | '/api/public/max-run'
     | '/max_/share/$shareId'
     | '/api/oauth/google/callback'
     | '/api/public/cron/bug-scan'
@@ -778,6 +790,7 @@ export interface RootRouteChildren {
   ApiPublicErrorReportRoute: typeof ApiPublicErrorReportRoute
   ApiPublicImgRoute: typeof ApiPublicImgRoute
   ApiPublicInngestRoute: typeof ApiPublicInngestRoute
+  ApiPublicMaxRunRoute: typeof ApiPublicMaxRunRoute
   MaxShareShareIdRoute: typeof MaxShareShareIdRoute
   ApiOauthGoogleCallbackRoute: typeof ApiOauthGoogleCallbackRoute
   ApiPublicCronBugScanRoute: typeof ApiPublicCronBugScanRoute
@@ -1128,6 +1141,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicInngestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/max-run': {
+      id: '/api/public/max-run'
+      path: '/api/public/max-run'
+      fullPath: '/api/public/max-run'
+      preLoaderRoute: typeof ApiPublicMaxRunRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/max_/share/$shareId': {
       id: '/max_/share/$shareId'
       path: '/max/share/$shareId'
@@ -1250,6 +1270,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicErrorReportRoute: ApiPublicErrorReportRoute,
   ApiPublicImgRoute: ApiPublicImgRoute,
   ApiPublicInngestRoute: ApiPublicInngestRoute,
+  ApiPublicMaxRunRoute: ApiPublicMaxRunRoute,
   MaxShareShareIdRoute: MaxShareShareIdRoute,
   ApiOauthGoogleCallbackRoute: ApiOauthGoogleCallbackRoute,
   ApiPublicCronBugScanRoute: ApiPublicCronBugScanRoute,

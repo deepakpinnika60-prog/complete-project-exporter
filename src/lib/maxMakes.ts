@@ -62,10 +62,27 @@ export function htmlFromReply(raw: string): string | null {
 }
 
 /** Locks a MAX-made app inside its frame: no network, plus the saved-data bridge to MAX. */
+/** Last line of defence for phones: a page MAX built never scrolls sideways. */
+const APP_FIT = `<style>html,body{max-width:100%;overflow-x:hidden}</style>`;
 const APP_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:">`;
-const APP_BRIDGE = `<script>(function(){var w={},n=0;window.addEventListener("message",function(e){var d=e.data;if(d&&d.t==="max-store-r"&&w[d.id]){w[d.id](d.value);delete w[d.id];}});function ask(op,key,value){return new Promise(function(res){var id=++n;w[id]=res;parent.postMessage({t:"max-store",op:op,key:String(key),value:value,id:id},"*");setTimeout(function(){if(w[id]){delete w[id];res(null);}},4000);});}window.maxStore={get:function(k){return ask("get",k);},set:function(k,v){return ask("set",k,v);}};})();</script>`;
-export function framedApp(html: string): string {
-  const head = APP_CSP + APP_BRIDGE;
+const APP_BRIDGE = `<script>(function(){var w={},n=0;window.addEventListener("message",function(e){var d=e.data;if(d&&d.t==="max-store-r"&&w[d.id]){w[d.id](d.value);delete w[d.id];}});function ask(op,key,value){return new Promise(function(res){var id=++n;w[id]=res;parent.postMessage({t:"max-store",op:op,key:String(key),value:value,id:id},"*");setTimeout(function(){if(w[id]){delete w[id];res(null);}},4000);});}window.maxStore={get:function(k){return ask("get",k);},set:function(k,v){return ask("set",k,v);}};
+var S=__MAX_STATE__,mem={};for(var k in S){if(k.indexOf("ls:")===0&&typeof S[k]==="string")mem[k.slice(3)]=S[k];}
+var ls={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null;},setItem:function(k,v){k=String(k);mem[k]=String(v);ask("set","ls:"+k,mem[k]);},removeItem:function(k){k=String(k);delete mem[k];ask("set","ls:"+k,null);},clear:function(){Object.keys(mem).forEach(function(k){ls.removeItem(k);});},key:function(i){return Object.keys(mem)[i]||null;}};
+Object.defineProperty(ls,"length",{get:function(){return Object.keys(mem).length;}});
+try{Object.defineProperty(window,"localStorage",{value:ls,configurable:true});}catch(e){}
+window.addEventListener("error",function(e){parent.postMessage({t:"max-app-error",msg:String(e.message||"error").slice(0,200)},"*");});})();</script>`;
+/** Names of saved values that belong to the app's device storage (kept with the owner's account instead). */
+export const APP_LS_PREFIX = "ls:";
+/**
+ * The page as it runs inside MAX: locked to no network, with the saved-data bridge, a device-storage
+ * stand-in seeded from `state` (so apps and the App Kit that save with localStorage keep their data in
+ * the owner's account), and the App Kit when `kit` is given.
+ */
+export function framedApp(html: string, opts: { state?: Record<string, unknown>; kit?: string } = {}): string {
+  const seed: Record<string, string> = {};
+  for (const [k, v] of Object.entries(opts.state ?? {})) if (k.startsWith(APP_LS_PREFIX) && typeof v === "string") seed[k] = v;
+  // "<" is escaped so saved text can never close the script tag.
+  const head = APP_CSP + APP_FIT + APP_BRIDGE.replace("__MAX_STATE__", () => JSON.stringify(seed).replace(/</g, "\\u003c")) + (opts.kit ?? "");
   return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + head) : head + html;
 }
 

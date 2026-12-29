@@ -32,8 +32,10 @@ const MODE_PLAN: Record<string, string> = {
 };
 
 const CODER = `You are the computer step of AURA MAX. Write ONE complete Python 3 script for the step.
-Rules: use ONLY facts and numbers from the NOTES, the GOAL and the user's attached files (they are in /home/user/input/ — read them with pandas/openpyxl/python-docx/open()). Never invent figures — when data is missing, use clearly labelled assumptions stated in the goal only. pandas, numpy, matplotlib, openpyxl, python-docx and python-pptx are installed. The working folder is the output folder: save every chart with plt.savefig("name.png", dpi=150, bbox_inches="tight") and every file (csv/xlsx/docx/pptx) by plain file name. Style charts cleanly (copper #B5652E and graphite #1E1C19, readable labels, title). Print a short, clear summary of the results (key numbers, totals, winners, what the files contain) — that print is what the writer sees. No input(), no internet.
+Rules: use ONLY facts and numbers from the NOTES, the GOAL and the user's attached files (they are in /home/user/input/ — read them with pandas/openpyxl/python-docx/open()). Never invent figures — when data is missing, use clearly labelled assumptions stated in the goal only. pandas, numpy, matplotlib, openpyxl, python-docx and python-pptx are installed. The working folder is the output folder: save every chart with plt.savefig("name.png", dpi=150, bbox_inches="tight") and every file (csv/xlsx/docx/pptx) by plain file name. Style charts cleanly (blue #3b78d8 and navy #142033, readable labels, title). Print a short, clear summary of the results (key numbers, totals, winners, what the files contain) — that print is what the writer sees. No input(), no internet.
 Reply with only the code in a \`\`\`python block.`;
+
+const KEPT_NOTE = "\nThis computer belongs to this user and is kept between steps and tasks: files under /home/user/max/ and any library you install stay there. When a library you need is missing, install it first with subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', name]). Before using a file from an earlier step, check it exists and fall back to the NOTES when it does not.";
 
 const ROLE_PROMPT: Record<string, string> = {
   analyst: "You are the Analyst on AURA MAX. Using ONLY the notes (prefer “Read from” page excerpts and app data over snippets; including every Search highlights line — names, prices and specs in snippets count as facts with their link), compare, calculate and structure the facts for the step. Never invent numbers, prices or dates; flag what is missing. Use compact markdown tables when useful.",
@@ -65,9 +67,10 @@ async function compose(system: string, user: string) {
 }
 
 /** Code writing only ever spends the dedicated coding credential. */
-async function writeCode(system: string, user: string) {
+async function writeCode(system: string, user: string, big = false) {
   const { coderLLM } = await import("@/lib/operatorBrain.server");
-  return (await coderLLM(system, user, { maxWaitMs: 20_000, maxTokens: 4000 })).trim();
+  // A whole app is a long answer: it gets the room and the time a short script does not need.
+  return (await coderLLM(system, user, big ? { maxWaitMs: 20_000, maxTokens: 24_000, callMs: 150_000, budgetMs: 200_000 } : { maxWaitMs: 20_000, maxTokens: 6000 })).trim();
 }
 
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -274,7 +277,7 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
             artifacts = [...artifacts, ...(await saveMade(row, step.id, made.files))].slice(-24);
             output = made.output;
           } else if (step.role === "coder" && computer) {
-            log = appendLog(log, "coder", "Starting MAX's private cloud computer…");
+            log = appendLog(log, "coder", "Waking your MAX computer…");
             const r = await runCoder(row, step, teamNotes(plan, i), ctx, inputs);
             code = r.code;
             artifacts = [...artifacts, ...r.saved].slice(-24);
@@ -454,7 +457,7 @@ async function saveMade(row: Row, stepId: string, files: { name: string; mime: s
 
 /** Writes code for a computer step, runs it (one self-healing retry) and saves charts/files privately. */
 async function runCoder(row: Row, step: MaxStep, notes: string, ctx: string, inputs: MaxInput[]) {
-  const { runOnComputer, extractPython } = await import("@/lib/maxComputer.server");
+  const { runOnComputer, extractPython, DISK_DIR } = await import("@/lib/maxComputer.server");
   const sb = await admin();
   const files: { name: string; bytes: Uint8Array }[] = [];
   for (const f of inputs) {
@@ -462,9 +465,24 @@ async function runCoder(row: Row, step: MaxStep, notes: string, ctx: string, inp
     if (data) files.push({ name: f.name, bytes: new Uint8Array(await data.arrayBuffer()) });
   }
   const ask = `GOAL: ${row.goal}${ctx}\nYOUR STEP: ${step.title} — ${step.brief}\nNOTES:\n${notes}`;
-  const first = extractPython(await writeCode(CODER, ask));
-  if (first.length < 10) throw new Error("no code written");
-  const run = await runOnComputer(first, async (err) => extractPython(await writeCode(CODER, `${ask}\n\nYOUR PREVIOUS CODE:\n${first}\n\nIT FAILED WITH:\n${err}\nFix it and return the full corrected script.`)), files);
+  // The owner's own computer: remembered server-side only, with one lasting folder per task chain.
+  const homePath = `_system/computers/${row.user_id}.json`;
+  const home: import("@/lib/maxComputer.server").ComputerHome = {
+    folder: `task-${(row.parent_id ?? row.id).slice(0, 8)}`,
+    load: async () => {
+      const { data } = await sb.storage.from("max-artifacts").download(homePath);
+      if (!data) return null;
+      try { const id = (JSON.parse(await data.text()) as { id?: unknown }).id; return typeof id === "string" ? id : null; } catch { return null; }
+    },
+    save: async (id) => { await sb.storage.from("max-artifacts").upload(homePath, new Blob([JSON.stringify({ id, at: new Date().toISOString() })], { type: "application/json" }), { contentType: "application/json", upsert: true }); },
+  };
+  let first = "";
+  const write = async (disk: string[]) => {
+    const have = disk.length ? `\nFILES ALREADY ON YOUR COMPUTER in ${DISK_DIR}/ (from earlier steps and tasks; this task's folder is ${DISK_DIR}/${home.folder}/ — open them by full path instead of redoing the work):\n${disk.join("\n")}` : "";
+    first = extractPython(await writeCode(CODER + KEPT_NOTE, `${ask}${have}`));
+    return first;
+  };
+  const run = await runOnComputer(write, async (err) => extractPython(await writeCode(CODER, `${ask}\n\nYOUR PREVIOUS CODE:\n${first}\n\nIT FAILED WITH:\n${err}\nFix it and return the full corrected script.`)), files, undefined, home);
   const saved: MaxArtifact[] = [];
   const items = [...run.files, ...run.charts.map((bytes, k) => ({ name: `chart-${k + 1}.png`, mime: "image/png", bytes }))];
   for (const f of items) {
@@ -489,7 +507,7 @@ async function runCoder(row: Row, step: MaxStep, notes: string, ctx: string, inp
   }
   if (run.error && !run.stdout.trim() && !saved.length) throw new Error(run.error.split("\n")[0].slice(0, 150));
   const output = [
-    "Ran real Python on MAX's cloud computer.",
+    run.kept ? "Ran real Python on your own MAX computer (its files and tools are kept for the next step)." : "Ran real Python on MAX's cloud computer.",
     run.stdout.trim() ? `Printed results:\n${run.stdout.trim()}` : "",
     run.error ? `It stopped with an error: ${run.error.split("\n")[0]}` : "",
     saved.length ? `Files made: ${saved.map((a) => a.name).join(", ")}` : "",
@@ -531,7 +549,8 @@ async function isUltra(userId: string): Promise<boolean> {
 /** Wakes the durable background run; returns false when the background service is unavailable. */
 export async function sendMaxEvent(id: string): Promise<boolean> {
   const key = process.env.INNGEST_EVENT_KEY;
-  if (!key) return false;
+  // Without the outside service, the database keeps the run going (src/lib/maxKick.server.ts).
+  if (!key) return (await import("@/lib/maxKick.server")).kickMaxRun();
   try {
     const r = await fetch(`https://inn.gs/e/${encodeURIComponent(key)}`, {
       method: "POST", headers: { "Content-Type": "application/json" },

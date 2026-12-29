@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
 import { buildDocx, buildXlsx } from "../officeGen";
 
-const unzip = async (b: Blob, f: string) => (await JSZip.loadAsync(await b.arrayBuffer())).file(f)!.async("string");
+// The test browser's Blob has no arrayBuffer(), so the file is read the way a browser reads any Blob.
+const bytes = (b: Blob) => new Promise<ArrayBuffer>((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result as ArrayBuffer); r.onerror = () => fail(r.error); r.readAsArrayBuffer(b); });
+const unzip = async (b: Blob, f: string) => (await JSZip.loadAsync(await bytes(b))).file(f)!.async("string");
 
 describe("office files open cleanly", () => {
   it("Word tables include a column grid (Word asks to repair otherwise)", async () => {

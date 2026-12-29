@@ -14,7 +14,7 @@ import { InferenceContractError } from "./auraInference";
 import { withAbort } from "./auraAsync";
 
 type Rung = { id: string; url: string; key: () => string | undefined; model: string; extra?: Record<string, unknown> };
-type BrainOptions = { maxWaitMs?: number; signal?: { cancelled: boolean }; abortSignal?: AbortSignal; maxTokens?: number; budgetMs?: number };
+type BrainOptions = { maxWaitMs?: number; signal?: { cancelled: boolean }; abortSignal?: AbortSignal; maxTokens?: number; budgetMs?: number; /** Longest one model may take to answer (code writing only). */ callMs?: number };
 
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 const GROQ = "https://api.groq.com/openai/v1/chat/completions";
@@ -52,6 +52,9 @@ const CODER_LADDER: Rung[] = [
   cod("gemini-3.5-flash", { reasoning_effort: "low" }),
   cod("gemini-flash-lite-latest"),
 ];
+
+/** Whole apps: the same coding credential, with more thinking, because a long program written in one go needs it. Shares cooldowns with the short ladder. */
+const BUILD_LADDER: Rung[] = CODER_LADDER.map((r) => (r.extra?.["reasoning_effort"] ? { ...r, extra: { ...r.extra, reasoning_effort: "medium" } } : r));
 
 /** model id → time (ms) until which it is cooling down. Per Worker isolate, best effort. */
 const coolUntil = new Map<string, number>();
@@ -181,7 +184,7 @@ export async function coderLLM(system: string, user: string, opts: BrainOptions 
   const abortSignal = opts.abortSignal ? AbortSignal.any([opts.abortSignal, AbortSignal.timeout(opts.budgetMs ?? 100_000)]) : AbortSignal.timeout(opts.budgetMs ?? 100_000);
   abortSignal.throwIfAborted();
   if (!process.env.GEMINI_CODER_API_KEY) throw new Error(CODER_UNAVAILABLE);
-  const out = await runLadder(CODER_LADDER, system, user, false, 60_000, { ...opts, abortSignal });
+  const out = await runLadder(opts.callMs ? BUILD_LADDER : CODER_LADDER, system, user, false, opts.callMs ?? 60_000, { ...opts, abortSignal });
   if (out === null) throw new Error(CODER_UNAVAILABLE);
   return out;
 }

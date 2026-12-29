@@ -530,6 +530,16 @@ export const Route = createFileRoute("/api/max")({
             .in("status", ["queued", "running"]);
           return Response.json({ ok: true });
         }
+        // The open app only nudges its own tasks.
+        const { data: mineNow } = await user.sb.from("max_tasks").select("id,status,lease_until,updated_at").eq("id", body.id).maybeSingle();
+        if (!mineNow) return Response.json({ error: "Task not found." }, { status: 404 });
+        // On the published app the work runs in the background run (it survives a closed app and long steps); the open app just makes sure one is going.
+        const kick = await import("@/lib/maxKick.server");
+        if (kick.isLiveHost(request)) {
+          const active = mineNow.status === "queued" || mineNow.status === "running";
+          if (!kick.needsKick(mineNow) || (await kick.kickMaxRun(kick.runOrigin(request))))
+            return Response.json({ finished: !active, busy: true, status: mineNow.status });
+        }
         const r = await eng.advanceMaxTask(body.id);
         return Response.json(r);
       },

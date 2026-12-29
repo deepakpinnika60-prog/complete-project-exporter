@@ -58,6 +58,15 @@ describe("pictures and mini apps", () => {
     expect(out.indexOf("default-src 'none'")).toBeLessThan(out.indexOf("<title>"));
     expect(out).toContain("window.maxStore");
   });
+  it("gives the app back what it saved on the device, and saved text cannot break out of the page", () => {
+    const out = framedApp("<html><head><title>T</title></head><body></body></html>", { state: { "ls:tasks": '["a</script><script>alert(1)"]', other: 5, "ls:n": 3 }, kit: "<style data-aura-kit></style>" });
+    expect(out).toContain('"ls:tasks"');
+    expect(out).not.toContain("</script><script>alert(1)");
+    expect(out).not.toContain('"other"');
+    expect(out).not.toContain('"ls:n"');
+    expect(out.indexOf("window.maxStore")).toBeLessThan(out.indexOf("data-aura-kit"));
+    expect(out).toContain("overflow-x:hidden");
+  });
   it("keeps one owner's app data out of another owner's reach", () => {
     expect(appDataPath("u1", "u1/t1/s3-tracker.html")).toMatch(/^u1\/appdata\/[a-z0-9]+\.json$/);
     expect(appDataPath("u1", "u2/t1/s3-tracker.html")).toBeNull();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractPython, parseExecution, safeFileName, wrapCode } from "@/lib/maxComputer.server";
+import { extractPython, parseDisk, parseExecution, safeFileName, wrapCode } from "@/lib/maxComputer.server";
 import { mdToDoc, parsePlan } from "@/lib/maxCore";
 
 describe("MAX cloud computer", () => {
@@ -26,6 +26,18 @@ describe("MAX cloud computer", () => {
     const w = wrapCode("print(1)");
     expect(w).toContain('os.chdir("/home/user/output")');
     expect(w).toContain("__MAX_FILES__");
+  });
+  it("on the owner's own computer starts with an empty output folder and keeps the files in the task's lasting folder", () => {
+    const w = wrapCode("print(1)", "task-ab12cd34");
+    expect(w.indexOf('shutil.rmtree("/home/user/output"')).toBeLessThan(w.indexOf("print(1)"));
+    expect(w).toContain('copytree("/home/user/output", "/home/user/max/task-ab12cd34"');
+    expect(wrapCode("print(1)")).not.toContain("/home/user/max");
+    expect(wrapCode("print(1)", "../etc")).not.toContain("/home/user/max");
+  });
+  it("lists what is already on the owner's computer", () => {
+    expect(parseDisk('x\n__MAX_DISK__[["task-1/nums.csv", 8], ["task-1/report.xlsx", 20480]]\n')).toEqual(["task-1/nums.csv (8 B)", "task-1/report.xlsx (20 KB)"]);
+    expect(parseDisk('__MAX_DISK__[["../secret", 1]]')).toEqual([]);
+    expect(parseDisk("nothing here")).toEqual([]);
   });
   it("pulls Python out of a fenced answer", () => {
     expect(extractPython("Here:\n```python\nprint('hi')\n```\nDone")).toBe("print('hi')");

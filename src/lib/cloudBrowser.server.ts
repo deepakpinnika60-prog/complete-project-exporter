@@ -8,7 +8,7 @@
  * Read mode (no key): fetches pages directly and reads text + links. Good for research
  * and price comparison; cannot click or type.
  */
-import { ratingHint, type OpElement, type OpPage } from "./operatorCore";
+import { boxCentre, pageFingerprint, ratingHint, type OpElement, type OpPage } from "./operatorCore";
 
 const env = (k: string) => process.env[k]?.trim() ?? "";
 export const hasCloudBrowser = () => !!env("BROWSERLESS_API_KEY");
@@ -30,10 +30,25 @@ await (async () => { // adaptive wait: until the page stops changing and no load
   }
 })();
 try { if (/google_vignette/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); document.querySelectorAll('ins.adsbygoogle,iframe[id^=aswift],iframe[src*="googlesyndication"],[id*=google_vignette]').forEach((e) => e.remove()); const vw = innerWidth || 1, vh = innerHeight || 1; for (const e of document.querySelectorAll('body *')) { const cs = getComputedStyle(e); if (cs.position !== 'fixed' && cs.position !== 'sticky') continue; const b = e.getBoundingClientRect(); if (b.width * b.height < vw * vh * 0.5) continue; if (e.querySelector('input[type=password],form')) continue; e.remove(); } document.documentElement.style.overflow = ''; document.body.style.overflow = ''; } catch {}
-const sel = 'a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=tab],[role=option],[contenteditable=true]';
+const sel = 'a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=tab],[role=option],[role=menuitem],[role=checkbox],[role=radio],[role=switch],[role=combobox],[contenteditable=true],summary,[onclick],[tabindex="0"]';
+// Controls inside web components (open shadow roots) count too, and a cookie / consent bar is put away first so it cannot sit on top of the page.
+const deepAll = (root, pick, acc) => { for (const e of root.querySelectorAll('*')) { if (pick(e)) acc.push(e); if (e.shadowRoot) deepAll(e.shadowRoot, pick, acc); } return acc; };
+try {
+  const bar = deepAll(document, (e) => /cookie|consent|gdpr|onetrust|didomi|usercentrics|cmp-|truste/i.test(String(e.id || '') + ' ' + String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className || '') + ' ' + (e.getAttribute('aria-label') || '')) && e.getBoundingClientRect().height > 30, []).slice(0, 12);
+  const want = [/^(reject all|reject|decline|deny|necessary only|only necessary|use necessary cookies only|refuse)/i, /^(accept all|accept|allow all|allow|agree|i agree|got it|ok|okay|understood|accept (and|&) (continue|close)|accept cookies|accept all cookies)$/i];
+  let done = false;
+  for (const re of want) { if (done) break; for (const b of bar) { if (done) break; for (const x of deepAll(b, (e) => e.matches('button,[role=button],a,input[type=button],input[type=submit]'), [])) { const t = (x.innerText || x.value || x.getAttribute('aria-label') || '').trim(); const r = x.getBoundingClientRect(); if (t.length < 40 && re.test(t) && r.width > 2 && r.height > 2) { x.click(); done = true; break; } } } }
+  if (done) await new Promise((r) => setTimeout(r, 500));
+} catch (e) {}
 const out = []; const boxes = {}; let i = 0; const W = innerWidth || 1, H = innerHeight || 1;
-document.querySelectorAll('[data-aura-i]').forEach((e) => e.removeAttribute('data-aura-i'));
-for (const e of document.querySelectorAll(sel)) {
+deepAll(document, (e) => e.hasAttribute('data-aura-i'), []).forEach((e) => e.removeAttribute('data-aura-i'));
+const found = deepAll(document, (e) => e.matches(sel), []);
+// Plain boxes that only look clickable (pointer cursor, short text, nothing clickable inside or around them) are pressable on many sites.
+try { let extra = 0; for (const e of deepAll(document, (e) => !e.matches(sel) && e.children.length < 4 && !!(e.innerText || '').trim() && (e.innerText || '').trim().length < 60, [])) { if (extra >= 40) break; if (getComputedStyle(e).cursor !== 'pointer' || e.closest(sel) || e.querySelector(sel) || (e.parentElement && getComputedStyle(e.parentElement).cursor === 'pointer')) continue; found.push(e); extra++; } } catch (e) {}
+// What is on screen now comes first, so a long page never pushes the visible controls off the list.
+const onScreen = (e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < H && r.right > 0 && r.left < W; };
+found.sort((a, b) => (onScreen(a) ? 0 : 1) - (onScreen(b) ? 0 : 1));
+for (const e of found) {
   if (i >= 140) break;
   const r = e.getBoundingClientRect();
   if (r.width < 2 || r.height < 2) continue;
@@ -42,12 +57,15 @@ for (const e of document.querySelectorAll(sel)) {
   e.setAttribute('data-aura-i', String(i));
   if (r.bottom > 0 && r.top < H && r.right > 0 && r.left < W) { const q = (v) => Math.round(v * 1000) / 10; boxes[i] = [q(Math.max(0, r.left) / W), q(Math.max(0, r.top) / H), q(Math.min(r.width, W) / W), q(Math.min(r.height, H) / H)]; }
   let l = '';
-  if (e.id) { const lab = document.querySelector('label[for="' + CSS.escape(e.id) + '"]'); if (lab) l = lab.innerText.trim(); }
+  if (e.id) { const lab = (e.getRootNode().querySelector ? e.getRootNode() : document).querySelector('label[for="' + CSS.escape(e.id) + '"]'); if (lab) l = lab.innerText.trim(); }
   if (!l) { const p = e.closest('label'); if (p) l = p.innerText.trim(); }
   const tag = e.tagName.toLowerCase();
   const type = (e.getAttribute('type') || '').toLowerCase();
   const t = (e.getAttribute('aria-label') || (tag === 'input' || tag === 'textarea' ? e.placeholder || e.name : e.innerText) || e.title || e.getAttribute('alt') || '').trim().replace(/\\s+/g, ' ');
-  const o = { i, tag, t: t.slice(0, 90) };
+  let tt = t;
+  // A box with no name of its own (search-as-you-type dropdowns) is named by the text of the widget around it.
+  if (!tt && !l && (tag === 'input' || tag === 'textarea')) { const lb = e.getAttribute('aria-labelledby'); const by = lb && (e.getRootNode().querySelector ? e.getRootNode() : document).querySelector('#' + CSS.escape(lb.split(' ')[0])); let box = e.parentElement; for (let k = 0; k < 5 && box && !(box.innerText || '').trim(); k++) box = box.parentElement; tt = ((by && by.innerText) || (box && (box.innerText || '').trim().length < 80 && box.innerText) || '').trim().replace(/\\s+/g, ' ').slice(0, 60); }
+  const o = { i, tag, t: tt.slice(0, 90) };
   if (type) o.type = type;
   if (l) o.l = l.replace(/\\s+/g, ' ').slice(0, 60);
   if (e.href) o.href = String(e.href).slice(0, 160);
@@ -55,6 +73,7 @@ for (const e of document.querySelectorAll(sel)) {
   const secret = field && (type === 'password' || /password|passcode|otp|one.?time|\\bpin\\b|cvv|cvc|card|security.?code|aadha|\\bpan\\b|account.?n|ifsc/i.test([t, l, e.name || '', e.id || '', e.getAttribute('autocomplete') || ''].join(' ')) || /^(one-time-code|cc-|current-password|new-password)/.test(e.getAttribute('autocomplete') || ''));
   if (secret) { o.secret = 1; if (e.value) o.filled = 1; }
   if (type === 'checkbox' || type === 'radio') o.on = e.checked ? 1 : 0;
+  if (e.getRootNode() !== document) o.sh = 1;
   // Autocomplete / searchable dropdowns (react-select etc.) only accept real typing + Enter.
   if (tag === 'input' && (e.getAttribute('role') === 'combobox' || e.getAttribute('aria-autocomplete') || e.getAttribute('list') || /select__input|autocomplete|typeahead/i.test(String(e.className || '') + ' ' + String((e.parentElement && e.parentElement.className) || '')))) o.combo = 1;
   if (tag === 'button' || type === 'submit' || e.getAttribute('role') === 'button') {
@@ -187,6 +206,8 @@ export async function browserRevive(url: string, jar: Jar): Promise<BrowserStep>
 }
 
 const target = (i: number) => `[data-aura-i="${Math.max(0, Math.floor(i))}"]`;
+/** In-page lookup of a numbered control that also reaches inside web components, where a plain selector cannot. */
+const FIND = `const __find = (s) => { const walk = (r) => { const d = r.querySelector(s); if (d) return d; for (const e of r.querySelectorAll('*')) if (e.shadowRoot) { const x = walk(e.shadowRoot); if (x) return x; } return null; }; return walk(document); };\n`;
 
 /** A click/Enter that opens a new page kills the same-request snapshot; wait, then look at the new page. */
 async function settle<T extends BrowserStep>(endpoint: string, run: () => Promise<T>): Promise<T | BrowserStep> {
@@ -211,11 +232,12 @@ async function clickOnce(endpoint: string, index: number): Promise<BrowserStep> 
 }
 
 export async function browserType(endpoint: string, index: number, text: string, enter: boolean): Promise<BrowserStep> {
-  return settle(endpoint, () => typeOnce(endpoint, index, text, enter));
+  try { return await settle(endpoint, () => typeOnce(endpoint, index, text, enter)); }
+  catch (e) { if (isDeadSession(e) || /busy/i.test(e instanceof Error ? e.message : "")) throw e; return typeAlt(endpoint, index, text, enter); }
 }
 
 async function typeOnce(endpoint: string, index: number, text: string, enter: boolean): Promise<BrowserStep> {
-  const clear = `const e = document.querySelector(${JSON.stringify(target(index))}); if (e) { e.focus(); if ('value' in e) e.value = ''; } return '1';`;
+  const clear = `${FIND}const e = __find(${JSON.stringify(target(index))}); if (e) { e.focus(); if ('value' in e) e.value = ''; } return '1';`;
   const d = await bql(endpoint, `mutation Type($sel: String!, $text: String!, $clear: String!, $js: String!) {
   clear: evaluate(content: $clear) { value }
   type(selector: $sel, text: $text, delay: [20, 60], timeout: 8000) { time }
@@ -228,8 +250,8 @@ async function typeOnce(endpoint: string, index: number, text: string, enter: bo
 export async function browserFill(endpoint: string, fields: { index: number; text: string }[]): Promise<BrowserStep & { filled: number }> {
   const fill = `const fields = ${JSON.stringify(fields.map((f) => ({ sel: target(f.index), text: f.text.slice(0, 300) })))};
 let n = 0;
-for (const f of fields) {
-  const e = document.querySelector(f.sel); if (!e) continue;
+${FIND}for (const f of fields) {
+  const e = __find(f.sel); if (!e) continue;
   e.focus();
   if (e.tagName === 'SELECT') {
     const want = f.text.toLowerCase();
@@ -300,7 +322,7 @@ export async function browserClose(endpoint: string): Promise<void> {
 
 /** Picks a <select> option by visible text (or value). */
 export async function browserSelect(endpoint: string, index: number, option: string): Promise<BrowserStep> {
-  const pick = `const e = document.querySelector(${JSON.stringify(target(index))}); const want = ${JSON.stringify(option.toLowerCase())};
+  const pick = `${FIND}const e = __find(${JSON.stringify(target(index))}); const want = ${JSON.stringify(option.toLowerCase())};
 if (e && e.options) { const o = [...e.options].find((x) => x.text.trim().toLowerCase() === want) || [...e.options].find((x) => x.text.toLowerCase().includes(want) || x.value.toLowerCase() === want);
   if (o) { e.value = o.value; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return 'ok'; } }
 return 'missing';`;
@@ -459,11 +481,55 @@ if (e.focus) e.focus(); return (e.tagName || '') + ':' + (e.innerText || e.getAt
   return settle(endpoint, () => browserScript(endpoint, js));
 }
 
-/** Second way to press an element when a real click changed nothing: scroll it in, JS click, then Enter. */
+/** Second way to press an element when a real click failed or changed nothing: bring it into view and send the full press a person's finger makes, reaching inside web components. */
 export async function browserClickAlt(endpoint: string, index: number): Promise<BrowserStep> {
-  const js = `const e = document.querySelector(${JSON.stringify(target(index))}); if (!e) return 'none';
-e.scrollIntoView({ block: 'center' }); const c = e.closest('a,button,[role=button],[onclick],label') || e;
-c.click(); if (c.focus) c.focus();
-c.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 'ok';`;
+  const js = `${FIND}const e = __find(${JSON.stringify(target(index))}); if (!e) return 'none';
+e.scrollIntoView({ block: 'center', inline: 'center' }); const c = e.closest('a,button,[role=button],[onclick],label,summary') || e;
+const r = c.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2;
+const o = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, view: window, button: 0 };
+for (const t of ['pointerover', 'pointerenter', 'mouseover', 'pointerdown', 'mousedown']) c.dispatchEvent(new (t.startsWith('pointer') ? PointerEvent : MouseEvent)(t, o));
+if (c.focus) c.focus();
+for (const t of ['pointerup', 'mouseup']) c.dispatchEvent(new (t.startsWith('pointer') ? PointerEvent : MouseEvent)(t, o));
+c.click(); return 'ok';`;
   return settle(endpoint, () => browserScript(endpoint, js));
+}
+
+/** Types into a control the browser's own typing could not reach (inside a web component): sets the value the way frameworks notice, then presses Enter when asked. */
+async function typeAlt(endpoint: string, index: number, text: string, enter: boolean): Promise<BrowserStep> {
+  const js = `${FIND}const e = __find(${JSON.stringify(target(index))}); if (!e) return 'none';
+e.scrollIntoView({ block: 'center' }); e.focus(); const v = ${JSON.stringify(text.slice(0, 600))};
+if (e.isContentEditable) e.textContent = v; else { const proto = e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; const set = Object.getOwnPropertyDescriptor(proto, 'value'); set && set.set ? set.set.call(e, v) : (e.value = v); }
+e.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, data: v, inputType: 'insertText' })); e.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+if (${enter ? "true" : "false"}) { for (const t of ['keydown', 'keypress', 'keyup']) e.dispatchEvent(new KeyboardEvent(t, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true, cancelable: true })); if (e.form) { e.form.requestSubmit ? e.form.requestSubmit() : e.form.submit(); } }
+return 'ok';`;
+  return settle(endpoint, () => browserScript(endpoint, js));
+}
+
+/** What a press can change: the page itself plus every tick box, switch and field value on it. */
+export const pressState = (p: Pick<OpPage, "url" | "text" | "els">) => `${pageFingerprint(p)}|${p.els.map((e) => `${e.on ?? ""}${e.v ?? ""}${e.filled ?? ""}`).join(",")}`;
+
+/**
+ * Presses a numbered control and makes sure the press landed. A real click first; when the site
+ * refuses it (covered, off screen, inside a web component) or the page shows no change at all, the
+ * scripted press follows, then a tap at the control's own spot. `how` says which one worked.
+ */
+export async function browserPress(endpoint: string, index: number, before?: Pick<OpPage, "url" | "text" | "els"> | null): Promise<BrowserStep & { how: "click" | "script" | "tap" | "no change" }> {
+  const was = before ? pressState(before) : null;
+  let step: BrowserStep;
+  let how: "click" | "script" | "tap" | "no change" = "click";
+  // A control inside a web component is out of reach of the browser's own click, so it goes straight to the scripted press.
+  const inside = !!before?.els.find((e) => e.i === index)?.sh;
+  try { if (inside) throw new Error("inside a web component"); step = await browserClick(endpoint, index); }
+  catch (e) { if (isDeadSession(e) || /busy/i.test(e instanceof Error ? e.message : "")) throw e; step = await browserClickAlt(endpoint, index); how = "script"; }
+  if (was === null || pressState(step.page) !== was) return { ...step, how };
+  if (how === "click") {
+    step = await browserClickAlt(step.endpoint, index); how = "script";
+    if (pressState(step.page) !== was) return { ...step, how };
+  }
+  const at = boxCentre(step.page.boxes?.[String(index)]);
+  if (at) {
+    step = await browserTapAt(step.endpoint, at.x, at.y);
+    if (pressState(step.page) !== was) return { ...step, how: "tap" };
+  }
+  return { ...step, how: "no change" };
 }

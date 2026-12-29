@@ -17,6 +17,17 @@ describe("Google connections", () => {
     expect(await readReturnState(st.replace(uid, "00000000-0000-0000-0000-000000000000"), 0)).toBeNull();
     expect(await readReturnState(st, 11 * 60_000)).toBeNull();
   });
+  it("connecting still works when no dedicated connection secret is set", async () => {
+    const saved = process.env.APP_USER_CONNECTION_KEY_SECRET;
+    delete process.env.APP_USER_CONNECTION_KEY_SECRET;
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-key";
+    try {
+      const { makeReturnState, readReturnState, encryptConnectionKey, decryptConnectionKey } = await import("@/lib/appUserConnections.server");
+      const st = await makeReturnState(uid, "google_calendar", 0);
+      expect(await readReturnState(st, 0)).toEqual({ userId: uid, connector: "google_calendar" });
+      expect(await decryptConnectionKey(await encryptConnectionKey("goog:refresh"))).toBe("goog:refresh");
+    } finally { process.env.APP_USER_CONNECTION_KEY_SECRET = saved; }
+  });
   it("sending and creating in Google are never read-only actions", async () => {
     const { GOOGLE_TOOLS } = await import("@/lib/googleTools.server");
     for (const n of ["gmail_send", "gmail_draft", "calendar_add", "docs_create", "sheets_create"]) expect(GOOGLE_TOOLS.find((t) => t.name === n)?.readOnly).toBe(false);

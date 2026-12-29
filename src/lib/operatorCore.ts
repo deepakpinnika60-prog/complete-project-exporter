@@ -3,7 +3,7 @@
  * The cloud browser itself lives in cloudBrowser.server.ts.
  */
 
-export type OpElement = { i: number; tag: string; type?: string; t?: string; l?: string; href?: string; v?: string; secret?: number; login?: number; on?: number; filled?: number; combo?: number };
+export type OpElement = { i: number; tag: string; type?: string; t?: string; l?: string; href?: string; v?: string; secret?: number; login?: number; on?: number; filled?: number; combo?: number; /** Inside a web component (shadow root). */ sh?: number };
 export type OpPage = { url: string; title: string; text: string; els: OpElement[]; boxes?: Record<string, OpBox> };
 /** Where an element sits on the screenshot: [left, top, width, height] in % of the visible page. */
 export type OpBox = [number, number, number, number];

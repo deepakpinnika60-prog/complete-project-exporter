@@ -47,12 +47,15 @@ export async function googleAccessToken(refresh: string) {
 
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
 const unb64 = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-function secret(): Uint8Array<ArrayBuffer> {
+/** The key that seals each person's connection: the dedicated secret when set, otherwise one derived from a server-only key, so connecting never depends on an extra setting. */
+async function secret(): Promise<Uint8Array<ArrayBuffer>> {
   const raw = process.env.APP_USER_CONNECTION_KEY_SECRET;
-  if (!raw) throw new Error("APP_USER_CONNECTION_KEY_SECRET is not set");
-  return unb64(raw);
+  if (raw) return unb64(raw);
+  const base = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!base) throw new Error("connection key missing");
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`aura-app-user-connection:${base}`)));
 }
-async function aes() { return crypto.subtle.importKey("raw", secret(), "AES-GCM", false, ["encrypt", "decrypt"]); }
+async function aes() { return crypto.subtle.importKey("raw", await secret(), "AES-GCM", false, ["encrypt", "decrypt"]); }
 
 export async function encryptConnectionKey(plain: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -88,7 +91,7 @@ export async function deleteConnection(userId: string, connectorId: string) {
 
 /** Return-page state: user + product + 10-minute expiry, signed, so only the user who started can finish. */
 async function sign(msg: string) {
-  const k = await crypto.subtle.importKey("raw", secret(), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const k = await crypto.subtle.importKey("raw", await secret(), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const s = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`google-return:${msg}`)));
   return Array.from(s.slice(0, 16)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }

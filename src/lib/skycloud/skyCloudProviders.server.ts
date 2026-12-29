@@ -23,12 +23,38 @@ export interface CloudComputerProvider {
   status(id: string): Promise<"running" | "gone" | "unknown">;
   /** Ends the machine and everything on it. Safe to call twice. */
   destroy(id: string): Promise<void>;
+  /** Starts a machine that goes to sleep after `timeoutSecs` idle, keeping its files and installed tools, instead of ending. */
+  createKept?(o: { timeoutSecs: number; template?: string }): Promise<CloudBox>;
+  /** Wakes a kept machine (or reaches it while awake) and keeps it up for `timeoutSecs`. Null when it no longer exists. */
+  wake?(id: string, timeoutSecs: number): Promise<CloudBox | null>;
   /** A screen a person can watch, for providers that have one. None of the connected ones do. */
   desktop?(box: CloudBox): Promise<{ url: string }>;
 }
 
 const E2B_API = "https://api.e2b.app";
 const e2bKey = () => process.env["E2B_API_KEY"]?.trim() ?? "";
+
+type E2bStarted = { sandboxID?: string; envdAccessToken?: string; trafficAccessToken?: string };
+const e2bSecs = (n: number) => Math.min(3600, Math.max(30, Math.round(n)));
+function e2bBox(j: E2bStarted): CloudBox {
+  const id = String(j.sandboxID ?? "");
+  // The id becomes part of a web address: anything but plain letters and digits is refused.
+  if (!/^[a-z0-9]{6,64}$/.test(id)) throw new Error("Cloud computer returned an unexpected id.");
+  const headers: Record<string, string> = {};
+  if (j.envdAccessToken) headers["X-Access-Token"] = j.envdAccessToken;
+  if (j.trafficAccessToken) headers["E2B-Traffic-Access-Token"] = j.trafficAccessToken;
+  return { id, host: (port) => `https://${port}-${id}.e2b.app`, headers };
+}
+async function e2bStart({ timeoutSecs, template = "code-interpreter-v1" }: { timeoutSecs: number; template?: string }, kept: boolean): Promise<CloudBox> {
+  const key = e2bKey();
+  if (!key) throw new Error("MAX's computer isn't set up yet.");
+  const r = await fetch(`${E2B_API}/sandboxes`, {
+    method: "POST", headers: { "X-API-KEY": key, "Content-Type": "application/json" },
+    body: JSON.stringify({ templateID: template, timeout: e2bSecs(timeoutSecs), ...(kept ? { autoPause: true } : {}) }),
+  });
+  if (!r.ok) throw new Error(`Cloud computer didn't start [${r.status}]: ${(await r.text()).slice(0, 160)}`);
+  return e2bBox((await r.json()) as E2bStarted);
+}
 
 export const e2bProvider: CloudComputerProvider = {
   id: "e2b", label: "E2B cloud computer", gives: ["code", "files"],
@@ -42,22 +68,18 @@ export const e2bProvider: CloudComputerProvider = {
       return { ok: false, detail: r.status === 401 || r.status === 403 ? "The key was refused." : `It answered with an error (${r.status}).` };
     } catch { return { ok: false, detail: "It did not answer in time." }; }
   },
-  async create({ timeoutSecs, template = "code-interpreter-v1" }) {
+  async create(o) { return e2bStart(o, false); },
+  async createKept(o) { return e2bStart(o, true); },
+  async wake(id, timeoutSecs) {
     const key = e2bKey();
-    if (!key) throw new Error("MAX's computer isn't set up yet.");
-    const r = await fetch(`${E2B_API}/sandboxes`, {
+    if (!key || !/^[a-z0-9]{6,64}$/.test(id)) return null;
+    const r = await fetch(`${E2B_API}/sandboxes/${id}/connect`, {
       method: "POST", headers: { "X-API-KEY": key, "Content-Type": "application/json" },
-      body: JSON.stringify({ templateID: template, timeout: Math.min(3600, Math.max(30, Math.round(timeoutSecs))) }),
+      body: JSON.stringify({ timeout: e2bSecs(timeoutSecs) }), signal: AbortSignal.timeout(20_000),
     });
-    if (!r.ok) throw new Error(`Cloud computer didn't start [${r.status}]: ${(await r.text()).slice(0, 160)}`);
-    const j = (await r.json()) as { sandboxID?: string; envdAccessToken?: string; trafficAccessToken?: string };
-    const id = String(j.sandboxID ?? "");
-    // The id becomes part of a web address: anything but plain letters and digits is refused.
-    if (!/^[a-z0-9]{6,64}$/.test(id)) throw new Error("Cloud computer returned an unexpected id.");
-    const headers: Record<string, string> = {};
-    if (j.envdAccessToken) headers["X-Access-Token"] = j.envdAccessToken;
-    if (j.trafficAccessToken) headers["E2B-Traffic-Access-Token"] = j.trafficAccessToken;
-    return { id, host: (port) => `https://${port}-${id}.e2b.app`, headers };
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`Cloud computer didn't wake up [${r.status}]: ${(await r.text()).slice(0, 160)}`);
+    return e2bBox((await r.json()) as E2bStarted);
   },
   async status(id) {
     const key = e2bKey();

@@ -1786,6 +1786,7 @@ export type Database = {
           source_name: string
         }[]
       }
+      max_kick: { Args: { target: string; token: string }; Returns: number }
       record_bug_issue: {
         Args: {
           _alert_gap_minutes?: number

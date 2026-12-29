@@ -127,6 +127,13 @@
       "when": 1798297440388,
       "tag": "0017_sky_tasks_policy_speed",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798561708604,
+      "tag": "0018_max_background_kick",
+      "breakpoints": true
     }
   ]
 }

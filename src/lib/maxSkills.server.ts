@@ -3,10 +3,12 @@
  * Each maker returns the text the rest of the team sees plus the files to save.
  */
 import { clock, fileSlug, htmlFromReply, parseScript, pcmToWav, picturePrompts, PODCAST_HOSTS, PODCAST_MAX_WORDS, scriptText, wavSeconds } from "./maxMakes";
+import { APP_BUILDER_DIRECTIVE } from "./appBuilder";
+import { APP_KIT_GUIDE } from "./appKitGuide";
 
 export type MadeFile = { name: string; mime: string; bytes: Uint8Array };
 export type Made = { output: string; files: MadeFile[] };
-type Write = (system: string, user: string) => Promise<string>;
+type Write = (system: string, user: string, big?: boolean) => Promise<string>;
 
 const text = (s: string) => new TextEncoder().encode(s);
 const fromB64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -132,18 +134,51 @@ export async function makePictures(brief: string, stepId: string): Promise<Made>
   return { files, output: `Made ${files.length} picture${files.length > 1 ? "s" : ""} (${files.map((f) => f.name).join(", ")}) for: ${prompts.join(" | ").slice(0, 600)}. They are shown to the user under Files.` };
 }
 
-const BUILDER = `You build ONE small working app for AURA MAX as a single self-contained HTML file (inline <style> and <script>, no external files, fonts, images or network calls — the page runs offline in a locked frame).
-What to build: exactly the tracker, dashboard, calculator, planner, quiz or mini-game the GOAL asks for, complete and usable on a phone first: it must fit a 300px wide screen with no sideways scrolling (rows of inputs wrap or stack, box-sizing:border-box everywhere, min 44px touch targets) and grow up to desktop. When the NOTES hold real facts or numbers for it, start the app with them filled in; never invent data — leave it empty with a friendly first-use hint instead.
-Look: clean blue and white (page #f6f9fc, cards #ffffff, text #142033, accent #3b78d8, soft borders #dce6f2, 14px radius, system-ui font), dark mode via prefers-color-scheme (page #0d1420, cards #16202f, accent #6ba6ff).
-Saving: anything the user adds must survive closing the app. Use ONLY this async storage (localStorage and cookies do not exist here): await window.maxStore.get("state") returns the saved value or null; await window.maxStore.set("state", value) saves any JSON value. Load once at start, save after every change, and keep working in memory when window.maxStore is missing.
-No alert()/prompt()/confirm(). No placeholder buttons — every control works. Put a clear <title>.
-Reply with only the page in a \`\`\`html block.`;
+/** The parts of AURA's app-building brief that apply inside MAX, taken from the one source so the two builders cannot drift. */
+function builderBrief(): string {
+  const keep = ["SCOPE:", "DESIGN:", "PRODUCT JUDGMENT:", "IMPLEMENTATION:", "MOTION:", "GAMES:", "RESPONSIVE:"];
+  return APP_BUILDER_DIRECTIVE.split("\n\n").filter((p) => keep.some((k) => p.startsWith(k))).join("\n\n");
+}
+/** The App Kit guide without what a no-network frame cannot use (photos, web fonts), and with MAX's own starting look. */
+function kitGuide(): string {
+  return APP_KIT_GUIDE.split("\n\n").filter((p) => !p.startsWith("PICTURES:")).join("\n\n")
+    .replace('data-theme="dark" style="--h:265"', 'data-theme="light" style="--h:215"')
+    .replace(/ For typography you may load up to two Google Fonts families[^\n]*?system fallback\./, "")
+    .replace(/, \.k-tile \(clickable picture card\), \.k-img \([^)]*\)[^,]*, \.k-hero \([^)]*\)/, "");
+}
+const BUILDER = () => `MAX APP BUILDER — you are a senior product engineer and designer shipping ONE polished, complete app for the user of AURA MAX as a single HTML file.
+OUTPUT: only ONE complete \`\`\`html fence containing <!doctype html>, <head> with <meta name="viewport" content="width=device-width,initial-scale=1"> and a clear <title>, all CSS in <style>, all JS in <script>. The <html> tag carries data-aura-kit (see AURA APP KIT below). No placeholders, no "TODO", no lorem ipsum, no dead buttons. Never truncate: finish every function and close every tag.
+
+WHERE IT RUNS: inside MAX in a locked frame with NO network at all. So: no external scripts, styles, fonts or images, no fetch, no Google Fonts link, no data-photo pictures, no kit.photo, no window.aura — draw every picture, chart and illustration yourself in inline SVG or Canvas, and use the system font stack through the kit's tokens. Native alert(), confirm() and prompt() do not work: use kit.toast, kit.confirm, kit.ask and kit.dialog.
+SAVING: everything the user adds or changes must still be there when they open the app again. Save with kit.store('name', initial) (or localStorage directly): here it is kept in the user's MAX account. Load at start, save after every change, and never overwrite what the user saved with starting content.
+CONTENT: when the NOTES hold real facts or numbers for the app, start it with them. Never invent the user's personal data (their weights, expenses, names): start those lists empty with a designed first-use state that shows how to add the first entry. Reference content that is general knowledge (exercise names, quiz questions, recipes) should be rich and real.
+LOOK: MAX is blue and white, so unless the product clearly calls for another character use data-theme="light" with style="--h:215" and follow the device with a dark variant where the kit provides it. It must look like a finished product from a design studio on a 360px phone first: one clear dominant element per screen, generous even spacing, real hierarchy, designed empty states, and feedback on every press. Phones are the main screen: the kit's bottom tab bar, large touch targets, and nothing wider than the screen at 300px: card grids use repeat(auto-fill, minmax(min(100%, 150px), 1fr)), rows of buttons and inputs wrap, long labels wrap instead of being cut. Where a card would show a photo, draw a small inline SVG illustration or icon tile in the brand colours instead.
+
+${builderBrief()}
+
+${kitGuide()}
+
+QUALITY BAR: before you answer, trace the main flows in your head (first open with no data, add, edit, delete, reopen with saved data, every tab, the smallest phone) and repair what would break. A smaller complete app beats a larger broken one.`;
+
+/** True when the page is a whole app: it ends properly and its script is not cut off mid-way. */
+export function completeApp(html: string): boolean {
+  if (!/<\/html>\s*$/i.test(html.trim()) || !/<\/script>/i.test(html)) return false;
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1] ?? "").join("\n");
+  let depth = 0;
+  // Rough balance check outside strings is enough to catch an answer that stopped in the middle of a function.
+  for (const ch of scripts.replace(/(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1/g, "").replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "")) {
+    if (ch === "{") depth++;
+    else if (ch === "}") depth--;
+  }
+  return scripts.trim().length > 200 && Math.abs(depth) <= 1;
+}
 
 export async function makeMiniApp(writeCode: Write, goal: string, title: string, brief: string, notes: string): Promise<Made> {
   const ask = `GOAL: ${goal}\nYOUR STEP: ${title} — ${brief}\nNOTES:\n${notes}`;
-  let html = htmlFromReply(await writeCode(BUILDER, ask));
-  if (!html) html = htmlFromReply(await writeCode(BUILDER, `${ask}\n\nYour last reply was not one complete HTML page with a script. Return the full page.`));
-  if (!html) throw new Error("no working app was written");
+  const system = BUILDER();
+  let html = htmlFromReply(await writeCode(system, ask, true).catch((e) => { console.warn("[max] app build failed once", e instanceof Error ? e.message : e); return ""; }));
+  if (!html || !completeApp(html)) html = htmlFromReply(await writeCode(system, `${ask}\n\nYour last reply was not one complete, finished HTML page (it was missing, cut off, or its script did not close). Build a slightly smaller app this time and return the full page, finished to the last closing tag.`, true));
+  if (!html || !completeApp(html)) throw new Error("no working app was written");
   const name = html.match(/<title>([^<]{2,80})<\/title>/i)?.[1]?.trim() ?? title;
   const file = `${fileSlug(name, "mini-app")}.html`;
   return { files: [{ name: file, mime: "text/html", bytes: text(html) }], output: `Built "${name}" — a working mini app saved as ${file}. The user opens it from Files or the Library with one tap and what they enter is kept. Do not paste its code in the report.` };
