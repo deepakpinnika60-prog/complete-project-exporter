@@ -316,7 +316,7 @@ export function libraryFiles(tasks: AuraMaxTask[], query: string, type: string) 
         : /spreadsheet|csv|excel/.test(file.mime) || /\.(xlsx?|csv)$/i.test(file.name)
           ? "data"
           : "documents";
-      const media = category === "images" || file.mime.startsWith("video/");
+      const media = category === "images" || file.mime.startsWith("video/") || file.mime.startsWith("audio/");
       if (
         (type === "all" ||
           type === category ||

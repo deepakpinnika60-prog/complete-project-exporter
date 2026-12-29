@@ -1,3 +1,13 @@
+## Muse big abilities, checked against Muse's own pages (29 Dec, latest)
+- [x] Log out from MAX now lands on MAX's own sign-in, not the AURA one.
+- [x] Podcasts: MAX records a two-host episode and plays it in the task and the Library (a real 57-second episode was recorded and played in the test browser).
+- [x] Pictures: MAX makes pictures inside a task (a real picture was made).
+- [x] Mini apps: MAX builds trackers, dashboards, calculators and small games that open inside MAX and keep what is entered (a real gym tracker was built and opened).
+- [x] Attached photos are now understood (meal photo, bill, screenshot) before MAX plans the work.
+- [x] "Do it for me" requests (book, order, fill a form, send) end with an approval list; MAX prepares the website up to the last button for Ultra accounts.
+- [x] Ideas shows "For you today" and Feed shows "Found for you", prepared once a day from what MAX knows and the feed prompt.
+- [ ] Not run from here: a whole task from the owner's account that makes a podcast / mini app / picture, a photo task, and a real booking prepared on a website (needs the owner's account; Ultra for the website part).
+- [ ] Still not like Muse: one always-on personal computer (MAX starts a fresh one per step), paying with a one-time card, direct ordering inside Zomato / Swiggy / Blinkit and similar, podcast feed for podcast apps, Chrome extension, WhatsApp, location reminders.
 ## Upgrade popup, new MAX sign-in, Muse comparison (29 Dec, latest)
 - [x] MAX has its own blue and white upgrade sheet; it opens only when the free daily tasks are used up or Upgrade is tapped (a "tasks already running" message no longer opens it). AURA no longer re-opens the offer on every message when a saved Ultra model has no active plan.
 - [x] MAX sign-in and sign-up rebuilt: scene with the character on top, step-by-step sheet (start, sign in, create account, 6-box code, new password), strength meter, side by side on desktop.

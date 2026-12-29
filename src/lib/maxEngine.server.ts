@@ -5,7 +5,7 @@
  */
 import { keepConversationScript } from "./scriptDrift";
 import {
-  appendLog, applyCritique, excerpt, modeOf, PLAN_CRITIC, PROJECT_TAG, fallbackResult, rankSources, pickFinal, researchBatch, searchQuery, splitSuggestions, steerText, MAX_TICKS, quickGoal, quickPlan, needsCritique, nextStepIndex, parsePlan, settleStep, teamNotes,
+  actionGoal, appendLog, applyCritique, excerpt, modeOf, PLAN_CRITIC, PROJECT_TAG, fallbackResult, rankSources, pickFinal, researchBatch, searchQuery, splitSuggestions, steerText, MAX_TICKS, quickGoal, quickPlan, needsCritique, nextStepIndex, parsePlan, settleStep, teamNotes,
   type MaxArtifact, type MaxInput, type MaxLog, type MaxNote, type MaxStep,
 } from "@/lib/maxCore";
 import { isSelfRow, LESSON_TAG, MAX_LESSONS, MAX_SKILLS, parseReflection, parseSkill, pickSkills, proposalRow, REFLECT_PROMPT, selfContext, SKILL_PREFIX, skillRow } from "@/lib/maxSelf";
@@ -17,8 +17,8 @@ import { maxPreferenceContext } from "./auraMaxPreferences.server";
 const LEASE_MS = 4 * 60_000;
 
 const LEAD = (computer: boolean, apps: string) => `You plan work for AURA MAX, an autonomous agent that completes a user's goal in the background.
-Split the GOAL into ordered work steps: 2-4 for a quick question, 6-12 for a big project (business or launch plan, full report, pitch deck, course, study plan, market analysis, app/product spec, multi-part comparison). For big projects use several writer steps — each writes ONE complete section/deliverable (e.g. "Market & competitors", "Financial plan", "90-day roadmap") — and coder steps that build the real files (PowerPoint deck, Excel model, Word report, charts). researcher = finds fresh facts on the public web (for broad or comparison goals use 2-3 researcher steps in a row with different angles and queries — they run in parallel); analyst = compares and structures facts in words;${computer ? " coder = writes and runs real Python on MAX's private cloud computer — use it for any calculation, budget, statistics, comparison with numbers, chart/graph, CSV/Excel/Word/PowerPoint file, data cleaning, or reading the user's attached files;" : ""} ${apps ? ` app = reads (never changes) one of the user's own connected apps — use it whenever the goal mentions their repos, pages, designs, docs or anything stored in these apps:\n${apps}\n` : ""} writer = produces the actual deliverable (report, plan, email, code, itinerary...).
-Return ONLY a JSON array: [{"role":"researcher|${apps ? "app|" : ""}analyst|${computer ? "coder|" : ""}writer","title":"short","brief":"exact instruction for that step","query":"researcher only: 3-8 English search keywords, e.g. iPhone 15 price India today"${apps ? ',"app":"app step only: exact app name"' : ""}}]. Skip research when the goal needs no outside facts. For research or comparison goals, end the research with one extra researcher step titled "Verify & fill gaps" whose query targets the hardest sub-question or a cross-check of key numbers from a different angle (DeepSearch).${computer ? " For reports, plans, comparisons or analyses, add a coder step after the writers that builds a polished executive deliverable: a styled report.docx (title, headline summary, headings, tables) plus at least one clear chart PNG and, when there are numbers, an .xlsx — only from facts in the notes." : ""}
+Split the GOAL into ordered work steps: 2-4 for a quick question, 6-12 for a big project (business or launch plan, full report, pitch deck, course, study plan, market analysis, app/product spec, multi-part comparison). For big projects use several writer steps — each writes ONE complete section/deliverable (e.g. "Market & competitors", "Financial plan", "90-day roadmap") — and coder steps that build the real files (PowerPoint deck, Excel model, Word report, charts). researcher = finds fresh facts on the public web (for broad or comparison goals use 2-3 researcher steps in a row with different angles and queries — they run in parallel); analyst = compares and structures facts in words;${computer ? " coder = writes and runs real Python on MAX's private cloud computer — use it for any calculation, budget, statistics, comparison with numbers, chart/graph, CSV/Excel/Word/PowerPoint file, data cleaning, or reading the user's attached files;" : ""} ${apps ? ` app = reads (never changes) one of the user's own connected apps — use it whenever the goal mentions their repos, pages, designs, docs or anything stored in these apps:\n${apps}\n` : ""} writer = produces the actual deliverable (report, plan, email, code, itinerary...); podcast = records a short two-host audio episode from the notes (use it whenever the goal asks for a podcast, audio briefing or something to listen to; put it after the research); image = generates pictures (use it when the goal asks for an image, illustration, poster, cover or logo idea; brief = one precise visual description per line, at most 3 lines); builder = builds a small working app in one page — tracker, dashboard, calculator, planner, quiz or mini-game — that the user keeps using (use it when the goal asks for a tool, tracker, dashboard, app or game rather than a document).
+Return ONLY a JSON array: [{"role":"researcher|${apps ? "app|" : ""}analyst|${computer ? "coder|" : ""}writer|podcast|image|builder","title":"short","brief":"exact instruction for that step","query":"researcher only: 3-8 English search keywords, e.g. iPhone 15 price India today"${apps ? ',"app":"app step only: exact app name"' : ""}}]. Skip research when the goal needs no outside facts. For research or comparison goals, end the research with one extra researcher step titled "Verify & fill gaps" whose query targets the hardest sub-question or a cross-check of key numbers from a different angle (DeepSearch).${computer ? " For reports, plans, comparisons or analyses, add a coder step after the writers that builds a polished executive deliverable: a styled report.docx (title, headline summary, headings, tables) plus at least one clear chart PNG and, when there are numbers, an .xlsx — only from facts in the notes." : ""}
 The last work step should normally be a writer. For a simple general question (explanation, definition, maths, advice, writing, coding) that needs no fresh web facts, return exactly ONE writer step and no researcher.`;
 
 const MODE_PLAN: Record<string, string> = {
@@ -40,6 +40,13 @@ const ROLE_PROMPT: Record<string, string> = {
   writer: "You are the Writer on AURA MAX. Produce the complete, polished deliverable for the step using the notes — prefer the “Read from” page excerpts and app data, then the Search highlights snippets (cite their links; use Wikipedia only when nothing better is in the notes). Never invent facts that are not in the notes; when something is unknown, say so. Match the GOAL's language (Telugu / Tenglish / English). Use clear markdown headings and bullets. Respect what MAX knows about the user when relevant.",
   reviewer: "You are the Reviewer on AURA MAX. Check the drafts against the research notes, remove anything unsupported, fill obvious gaps from the notes, cross-check every number, price and date across the sources (when two sites disagree, show both values with their site names instead of picking one silently; mark a figure only one site states with “(1 source)”), follow every new instruction the user sent during the task, and write the FINAL report for the user: a one-line headline answer, then the full deliverable in clean markdown, then a 'Sources' line with up to 5 real https links that appear in the notes (none if there are none). Match the GOAL's language. On the very last line write `NEXT: idea 1 | idea 2 | idea 3` — three short, specific follow-up tasks MAX could do next for this user.",
 };
+
+/** A plain goal that asks MAX to do something on a site or by email ends with the same approval queue an employee uses. */
+const ACTION_REPORT = `\nThe GOAL asks MAX to DO something (book, order, buy, fill a form, sign up, send), not only to find out. Report what MAX found and prepared, and never claim a booking, order, payment, sign-up or send happened. After the report add "## Ready for your approval" with at most 4 lines in EXACTLY these forms:
+- WEB: <one complete instruction for MAX's browser naming the exact website and every detail to enter (item, date, time, people, city, name) taken from the goal or notes; it stops before pay, submit and OTP>
+- EMAIL: <recipient address copied from the goal or notes> | <subject> | <body, write \\n for new lines>
+- DECIDE: <a choice only the user can make, e.g. which option or seat>
+Only use EMAIL when that exact address appears in the goal or notes. When a detail the website needs is missing, use a DECIDE line asking for it instead of guessing. Then the Sources line and the NEXT line as usual.`;
 
 type Row = {
   id: string; user_id: string; goal: string; status: string; plan: MaxStep[]; log: MaxLog[]; steps_done: number;
@@ -213,7 +220,8 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
         const emp = employeeOf(row.goal);
         raw = await operatorLLM("plan", LEAD(computer, apps.brief) + (emp ? employeePlan(emp, computer) : (MODE_PLAN[modeOf(row.goal).mode ?? ""] ?? "")), `GOAL: ${row.goal}${ctx}\nTODAY: ${new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" })} (use this month/year in queries, never another date)`, { maxWaitMs: 20_000 });
       } catch { raw = ""; }
-      const popts = { computer, inputs: inputs.length > 0, apps: apps.names };
+      // Pictures are read by MAX's eyes below, not by the computer.
+      const popts = { computer, inputs: inputs.some((f) => !f.mime.startsWith("image/")), apps: apps.names };
       plan = parsePlan(raw, row.goal, popts);
       // Extended thinking: bigger plans get one self-critique pass before any work starts.
       if (raw && needsCritique(plan)) {
@@ -227,6 +235,14 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
         } catch { /* the draft plan is still good to run */ }
       }
       if (employeeOf(row.goal)) plan = withVerifyStep(plan);
+      if (inputs.some((f) => f.mime.startsWith("image/"))) {
+        const { lookAtPictures } = await import("@/lib/maxSkills.server");
+        const seen = await lookAtPictures(sb, inputs, row.goal).catch(() => "");
+        if (seen) {
+          plan = [{ id: "s0", role: "analyst", title: "Look at your pictures", brief: "Read what the attached pictures show.", status: "done", attempts: 1, output: seen.slice(0, 6000) }, ...plan];
+          log = appendLog(log, "analyst", "Looked at your pictures.");
+        }
+      }
       log = appendLog(log, "lead", `Plan ready: ${plan.map((s) => s.title).join(" → ")}`);
     } else {
       const batch = researchBatch(plan);
@@ -250,7 +266,14 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
         try {
           let output: string;
           let code = "";
-          if (step.role === "coder" && computer) {
+          if (step.role === "podcast" || step.role === "image" || step.role === "builder") {
+            const sk = await import("@/lib/maxSkills.server");
+            const made = step.role === "podcast" ? await sk.makePodcast(compose, row.goal, step.title, teamNotes(plan, i))
+              : step.role === "image" ? await sk.makePictures(step.brief, step.id)
+              : await sk.makeMiniApp(writeCode, row.goal, step.title, step.brief, teamNotes(plan, i, 6000));
+            artifacts = [...artifacts, ...(await saveMade(row, step.id, made.files))].slice(-24);
+            output = made.output;
+          } else if (step.role === "coder" && computer) {
             log = appendLog(log, "coder", "Starting MAX's private cloud computer…");
             const r = await runCoder(row, step, teamNotes(plan, i), ctx, inputs);
             code = r.code;
@@ -263,13 +286,13 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
               const general = "This is a self-contained explanation or writing task. Use general knowledge when notes are empty, preserving the user's requested length and language. Do not invent research, citations or source links: no web lookup occurred. Return only the requested answer.";
               output = await compose(general, `GOAL: ${row.goal}\nYOUR STEP: ${step.title}\nNOTES:\n${teamNotes(plan, i)}`);
             } else {
-            output = await compose((ROLE_PROMPT[step.role] ?? ROLE_PROMPT.writer) + (emp ? employeeReport(emp) : "") + (multi ? "\nThis is a BIG project with several finished Writer sections — they are attached after your text automatically, so do NOT repeat them. Write only: the headline answer, a short executive summary tying the sections together, a 'Corrections' list for anything in a section the notes don't support (or 'None'), the Sources line and the NEXT line." : ""),
+            output = await compose((ROLE_PROMPT[step.role] ?? ROLE_PROMPT.writer) + (emp ? employeeReport(emp) : step.role === "reviewer" && actionGoal(row.goal) ? ACTION_REPORT : "") + (multi ? "\nThis is a BIG project with several finished Writer sections — they are attached after your text automatically, so do NOT repeat them. Write only: the headline answer, a short executive summary tying the sections together, a 'Corrections' list for anything in a section the notes don't support (or 'None'), the Sources line and the NEXT line." : ""),
               `GOAL: ${row.goal}${ctx}\nTODAY: ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full" })}\nYOUR STEP: ${step.title} — ${step.brief}\nNOTES:\n${teamNotes(plan, i)}${artifacts.length ? `\nFILES MADE ON MAX'S COMPUTER (shown to the user under Files — mention them by name, don't paste their contents): ${artifacts.map((a) => a.name).join(", ")}` : ""}`);
           }
             }
           if (!output) throw new Error("empty answer");
           // Research notes may quote any script; only words nothing in the task called for are removed.
-          if (step.role !== "coder") output = keepConversationScript(output, [row.goal, String(row.notes ?? ""), step.brief ?? ""], [teamNotes(plan, i)]);
+          if (step.role === "analyst" || step.role === "writer" || step.role === "reviewer") output = keepConversationScript(output, [row.goal, String(row.notes ?? ""), step.brief ?? ""], [teamNotes(plan, i)]);
           if (step.role === "reviewer") { const sp = splitSuggestions(output); output = sp.report; suggestions = sp.suggestions; }
           plan = settleStep(plan, i, { output: output.slice(0, 12000) });
           if (code) plan = plan.map((s, k) => (k === i ? { ...s, code: code.slice(0, 8000) } : s));
@@ -279,7 +302,7 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
             const completion = taskReportState(plan, result);
             status = completion.status; error = completion.error;
             // Approval items may only email addresses the user or a source actually gave — never invented ones.
-            if (status === "done" && employeeOf(row.goal)) {
+            if (status === "done" && (employeeOf(row.goal) || actionGoal(row.goal))) {
               if (!splitHandoffs(result).actions.length) {
                 // The reviewer sometimes forgets the queue; one short extra call fills it from the report.
                 const lines = await compose(QUEUE_PROMPT, `GOAL: ${row.goal}\nREPORT:\n${result.slice(0, 9000)}`).catch(() => "");
@@ -413,6 +436,20 @@ ${knownText.join("\n").slice(0, 3000)}`);
     await notifyMaxFinished(row.user_id, row.goal, status, result, error, row.id);
   }
   return { finished: status !== "running", status };
+}
+
+/** Saves what a maker produced into the owner's private folder. */
+async function saveMade(row: Row, stepId: string, files: { name: string; mime: string; bytes: Uint8Array }[]): Promise<MaxArtifact[]> {
+  const sb = await admin();
+  const saved: MaxArtifact[] = [];
+  for (const f of files) {
+    const path = `${row.user_id}/${row.id}/${stepId}-${f.name}`;
+    const { error } = await sb.storage.from("max-artifacts").upload(path, f.bytes, { contentType: f.mime, upsert: true });
+    if (!error) saved.push({ name: f.name, path, mime: f.mime, size: f.bytes.byteLength, step: stepId });
+    else console.error("[max] file save failed", error.message);
+  }
+  if (files.length && !saved.length) throw new Error("couldn't save the files");
+  return saved;
 }
 
 /** Writes code for a computer step, runs it (one self-healing retry) and saves charts/files privately. */

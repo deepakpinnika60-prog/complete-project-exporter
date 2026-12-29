@@ -69,6 +69,7 @@ import {
   type WorkspaceRecord,
 } from "@/lib/auraMaxWorkspace";
 import { supabase } from "@/integrations/supabase/client";
+import { MaxFilePlay } from "./MaxMakes";
 import { toast } from "sonner";
 import { maxFeedPulse, maxScheduledTasks } from "@/lib/auraMaxFeed";
 
@@ -1030,6 +1031,7 @@ export function MaxLibrary({
                 })}
               </small>
               <div>
+                <MaxFilePlay file={file} compact />
                 <Button
                   variant="outline"
                   size="sm"

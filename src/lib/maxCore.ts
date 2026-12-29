@@ -1,6 +1,6 @@
 /** MAX: pure planning/step logic shared by the engine, the page and tests (no I/O here). */
 import { excludesWebResearch } from "./auraRequestPolicy";
-export type MaxRole = "lead" | "researcher" | "app" | "analyst" | "coder" | "writer" | "reviewer";
+export type MaxRole = "lead" | "researcher" | "app" | "analyst" | "coder" | "writer" | "reviewer" | "podcast" | "image" | "builder";
 export type MaxStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 export type MaxStep = { id: string; role: MaxRole; title: string; brief: string; status: "pending" | "done" | "failed"; attempts: number; output?: string; query?: string; code?: string; app?: string };
 /** A chart or file MAX made on its cloud computer, kept in private per-user storage. */
@@ -22,12 +22,12 @@ export const MAX_TICKS = 44;
 export const MAX_ACTIVE_PER_USER = 3;
 export const STEP_RETRIES = 2;
 export const MAX_WORK_STEPS = 12;
-const WORK_ROLES: MaxRole[] = ["researcher", "app", "analyst", "coder", "writer"];
+const WORK_ROLES: MaxRole[] = ["researcher", "app", "analyst", "coder", "writer", "podcast", "image", "builder"];
 /** Steps that only read (web or the user's connected apps) and can run side by side. */
 const READ_ROLES: MaxRole[] = ["researcher", "app"];
 
 export const ROLE_LABEL: Record<MaxRole, string> = {
-  lead: "Lead", researcher: "Researcher", app: "Your app", analyst: "Analyst", coder: "Computer", writer: "Writer", reviewer: "Reviewer",
+  lead: "Lead", researcher: "Researcher", app: "Your app", analyst: "Analyst", coder: "Computer", writer: "Writer", reviewer: "Reviewer", podcast: "Podcast", image: "Pictures", builder: "Mini app",
 };
 
 export const isActive = (s: string) => s === "queued" || s === "running";
@@ -38,6 +38,31 @@ export function needsComputer(goal: string): boolean {
   const ask = goal.replace(/(?:^|[.!?;]\s*)\s*(?:no|without|do not|don't|dont|skip|avoid)\s+[^.!?;]*/gi, " ");
   return COMPUTER_WORK.test(ask);
 }
+
+/** Things MAX makes besides text and office files: a recorded podcast, pictures, a small working app. */
+export type MaxMake = "podcast" | "image" | "builder";
+const NOT_ASKED = /(?:^|[.!?;]\s*)\s*(?:no|without|do not|don't|dont|skip|avoid)\s+[^.!?;]*/gi;
+const MAKE_ASK: Record<MaxMake, RegExp> = {
+  podcast: /\b(podcasts?|audio (brief(ing)?|summary|digest|episode|news)|(something|episode) to listen|listen(able)? (version|brief))\b|పాడ్‌?కాస్ట్|पॉडकास्ट/i,
+  image: /\b((generate|create|make|draw|design)\s+(me\s+)?(an?|the|some|\d+)?\s*[\w -]{0,24}?(images?|pictures?|illustrations?|posters?|logos?|wallpapers?|cover art|thumbnails?|artwork|drawings?))\b/i,
+  builder: /\b((build|create|make|give)\s+(me\s+)?(an?|the|my)?\s*[\w -]{0,30}?(tracker|dashboard|calculator|mini[- ]?(app|game)|game|quiz|planner app|habit app|tool|web ?app|app))\b/i,
+};
+/** What the goal asks MAX to make. Things the goal rules out ("no podcast") do not count. */
+export function makesOf(goal: string): MaxMake[] {
+  const ask = goal.replace(NOT_ASKED, " ");
+  return (Object.keys(MAKE_ASK) as MaxMake[]).filter((k) => MAKE_ASK[k].test(ask));
+}
+const ACTION_ASK = /\b(book|order|buy|purchase|reserve|reservation|checkout|add (it |them )?to (my )?cart|fill (out|in|up)|apply (for|to)|sign ?up|register (for|on|me)|subscribe|unsubscribe|cancel my|renew my|schedule an? appointment|send (an? )?(e-?mail|mail))\b/i;
+/** The goal asks MAX to DO something on a website or by email, not only to find out. Those end with an approval queue. */
+export function actionGoal(goal: string): boolean {
+  // "…but do not book anything" rules the action out wherever it sits in the sentence.
+  return ACTION_ASK.test(goal.replace(/\b(?:no|without|do not|don't|dont|never|not)\s+[^.!?;,]*/gi, " "));
+}
+const MAKE_STEP: Record<MaxMake, { title: string; brief: (g: string) => string }> = {
+  podcast: { title: "Record the podcast", brief: (g) => `Record a two-host audio episode covering what the notes found for: ${g}` },
+  image: { title: "Make the pictures", brief: (g) => g },
+  builder: { title: "Build the mini app", brief: (g) => `Build the small working app this asks for: ${g}` },
+};
 
 /** Turns the Lead's JSON into a safe plan: 1-7 work steps, always closed by one Reviewer step.
  * Without a cloud computer, code steps become Analyst steps so the plan still finishes. */
@@ -64,11 +89,13 @@ export function parsePlan(raw: string, goal: string, opts: { computer?: boolean;
     ...(opts.computer && needsComputer(goal) ? [{ role: "coder" as MaxRole, title: "Do the work on the cloud computer", brief: `Write and run Python that does exactly what the goal asks, save every file it asks for, and print the results: ${goal}` }] : []),
     { role: "writer" as MaxRole, title: "Draft the deliverable", brief: `Write the complete deliverable for: ${goal}` },
   ];
+  // What the goal asks MAX to make is always made, even when the planner forgot the step.
+  for (const k of makesOf(goal)) if (!steps.some((s) => s.role === k)) steps.push({ role: k, title: MAKE_STEP[k].title, brief: MAKE_STEP[k].brief(goal) });
   // Attached files are only readable on the computer, so make sure one step opens them first.
   if (opts.inputs && opts.computer && !steps.some((s) => s.role === "coder")) {
     steps.unshift({ role: "coder", title: "Read and analyse your files", brief: `Open every attached file, summarise what is inside and compute what the goal needs: ${goal}` });
   }
-  if (!steps.some((s) => s.role === "writer")) steps.push({ role: "writer", title: "Draft the deliverable", brief: `Write the complete deliverable for: ${goal}` });
+  if (!steps.some((s) => s.role === "writer") && !steps.some((s) => s.role === "image" || s.role === "builder" || s.role === "podcast")) steps.push({ role: "writer", title: "Draft the deliverable", brief: `Write the complete deliverable for: ${goal}` });
   return [...steps, { role: "reviewer" as MaxRole, title: "Review & final report", brief: "Check every claim against the team's notes, fix gaps, and write the final report." }]
     .map((s, i) => ({
       id: `s${i + 1}`, role: s.role, title: s.title.slice(0, 120), brief: s.brief.slice(0, 600), status: "pending" as const, attempts: 0,
@@ -416,7 +443,7 @@ export function quickGoal(goal: string, opts: { inputs?: boolean } = {}): boolea
   if (opts.inputs || /^\[/.test(g) || g.length > 160 || g.split(/\s+/).length > 28) return false;
   // Negative tool constraints are not a positive request for research/files.
   const ask = g.replace(/(?:^|[.!?;]\s*)\s*(?:no|without|do not|don't|dont|skip|avoid)\s+[^.!?;]*/gi, "").trim();
-  return !NEEDS_WORK.test(ask);
+  return !NEEDS_WORK.test(ask) && !makesOf(g).length && !actionGoal(g);
 }
 
 /** Plan for a quick goal: one writer answer, then the usual final review. */

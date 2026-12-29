@@ -11,6 +11,9 @@ const PHASE: Record<MaxRole, string> = {
   coder: "Running code on the cloud computer",
   writer: "Writing the result",
   reviewer: "Double-checking the answer",
+  podcast: "Recording the podcast",
+  image: "Making pictures",
+  builder: "Building the mini app",
 };
 
 export function maxPhases(plan: MaxStep[], running: boolean): MaxPhase[] {

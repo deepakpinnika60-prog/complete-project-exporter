@@ -40,6 +40,8 @@ const Body = z.discriminatedUnion("action", [
     repeat: z.enum(["daily", "weekly"]).nullable(),
   }),
   z.object({ action: z.literal("tick"), id: z.string().uuid() }),
+  z.object({ action: z.literal("discover"), prompt: z.string().max(400).optional(), fresh: z.boolean().optional() }),
+  z.object({ action: z.literal("appdata"), op: z.enum(["get", "set"]), path: z.string().max(400), value: z.unknown().optional() }),
   z.object({ action: z.literal("cancel"), id: z.string().uuid() }),
   z.object({ action: z.literal("pause"), id: z.string().uuid() }),
   z.object({ action: z.literal("resume"), id: z.string().uuid() }),
@@ -94,6 +96,28 @@ export const Route = createFileRoute("/api/max")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const eng = await import("@/lib/maxEngine.server");
 
+        if (body.action === "discover") {
+          const { discover } = await import("@/lib/maxDiscover.server");
+          return Response.json(await discover(user.userId, (body.prompt ?? "").trim(), body.fresh === true), { headers: { "Cache-Control": "no-store" } });
+        }
+        if (body.action === "appdata") {
+          // Saved data of a mini app MAX built: one small private file per app, owner only.
+          const { appDataPath, APP_DATA_MAX } = await import("@/lib/maxMakes");
+          const file = appDataPath(user.userId, body.path);
+          if (!file) return Response.json({ error: "That app isn't yours." }, { status: 403 });
+          const bucket = supabaseAdmin.storage.from("max-artifacts");
+          if (body.op === "get") {
+            const { data } = await bucket.download(file);
+            let state: unknown = {};
+            if (data) { try { state = JSON.parse(await data.text()); } catch { state = {}; } }
+            return Response.json({ state }, { headers: { "Cache-Control": "no-store" } });
+          }
+          const json = JSON.stringify(body.value ?? {});
+          if (json.length > APP_DATA_MAX) return Response.json({ error: "This app's saved data is too large." }, { status: 413 });
+          const { error } = await bucket.upload(file, new TextEncoder().encode(json), { contentType: "application/json", upsert: true });
+          if (error) return Response.json({ error: "Couldn't save." }, { status: 503 });
+          return Response.json({ ok: true });
+        }
         if (body.action === "create") {
           const workspace = await import("@/lib/auraMaxWorkspace.server");
           try {

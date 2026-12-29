@@ -89,6 +89,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { madeKind, MaxFilePlay, MaxForYou, MaxFoundPosts, useMaxDiscover } from "@/components/MaxMakes";
 import { supabase } from "@/integrations/supabase/client";
 import { authHeaders, requireAccountHeaders } from "@/lib/authHeaders";
 import { Button } from "@/components/ui/button";
@@ -215,6 +216,9 @@ const ACTION: Record<MaxRole, { label: string; Icon: typeof Globe }> = {
   coder: { label: "Running code on MAX's computer", Icon: Terminal },
   writer: { label: "Writing", Icon: PenLine },
   reviewer: { label: "Checking facts", Icon: ShieldCheck },
+  podcast: { label: "Recording the podcast", Icon: Sparkles },
+  image: { label: "Making pictures", Icon: Sparkles },
+  builder: { label: "Building your mini app", Icon: Terminal },
 };
 const IDEAS = [
   {
@@ -1301,6 +1305,7 @@ function MaxPage() {
     (prefsRow
       ? (({ id: _id, created_at: _at, ...saved }) => saved)(prefsRow)
       : DEFAULT_MAX_PREFS);
+  const discover = useMaxDiscover(signedIn === true && (pane === "feed" || pane === "ideas"), prefs.feedPrompt.trim());
   const agentName = prefs.agentName;
   // Light, dark or the device's own setting. The class sits on <html> so MAX's popups follow it too,
   // and it is removed on leaving MAX so AURA keeps its own look.
@@ -2022,6 +2027,7 @@ function MaxPage() {
                     prompt={prefs.feedPrompt}
                     onPrompt={(text) => savePrefs({ ...prefs, feedPrompt: text })}
                   />
+                  <MaxFoundPosts posts={discover.posts} onAsk={pickIdea} />
                   <AuraMaxReminders
                     reminders={records.filter((r): r is MaxReminder => r.kind === "reminder")}
                     signedIn={signedIn === true}
@@ -2070,6 +2076,7 @@ function MaxPage() {
               ) : (
                 <>
                   <MaxSectionTitle title="Ideas" />
+                  <MaxForYou ideas={discover.ideas} loading={discover.loading} onPick={pickIdea} />
                   {GROUPS.slice(1).map((g) => (
                     <section
                       key={g.name}
@@ -2344,8 +2351,9 @@ function MaxPage() {
         onDeleteRecord={deleteRecord}
         alerts={async (op) => (await api({ action: "alerts", op })).json()}
         onSignOut={() => {
-          void supabase.auth.signOut().then(() => {
-            window.location.href = "/";
+          // Leaving MAX lands on MAX's own sign-in, never the AURA one.
+          void supabase.auth.signOut().catch(() => {}).finally(() => {
+            window.location.replace("/max");
           });
         }}
       />
@@ -2808,6 +2816,9 @@ function Files({ items }: { items: MaxArtifact[] }) {
   }, [key]);
   const charts = items.filter((a) => a.mime.startsWith("image/"));
   const files = items.filter((a) => !a.mime.startsWith("image/"));
+  // A script is only read aloud when no recording exists for it.
+  const hasAudio = items.some((a) => a.mime.startsWith("audio/"));
+  const playable = files.filter((a) => madeKind(a) && !(madeKind(a) === "script" && hasAudio));
   const kb = (n: number) =>
     n > 1024 * 1024 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
   return (
@@ -2837,6 +2848,16 @@ function Files({ items }: { items: MaxArtifact[] }) {
                 {c.name}
               </span>
             </a>
+          ))}
+        </div>
+      )}
+      {playable.length > 0 && (
+        <div className="mt-3 space-y-2">
+          {playable.map((f) => (
+            <div key={f.path} className="mx-made">
+              <span className="min-w-0 flex-1 truncate">{f.name}</span>
+              <MaxFilePlay file={f} />
+            </div>
           ))}
         </div>
       )}
