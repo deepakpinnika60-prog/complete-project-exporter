@@ -2,7 +2,7 @@
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
-import { appHome, appSignInUrl, isAppScheme, newHandoffKeys, openInApp, parseAppReturn, rememberReturnPath } from "@/lib/appHandoff";
+import { appHome, appSignInUrl, isAppScheme, newHandoffKeys, openInApp, parseAppReturn } from "@/lib/appHandoff";
 
 const KEY_STORE = "aura.handoffKey";
 
@@ -19,9 +19,9 @@ export async function startGoogleSignIn(page: "/" | "/max" | "/app-signin" = "/"
     return;
   }
   // Custom domain (auramax.space via Cloudflare) is not on the managed broker's list — go straight to the backend.
-  // Only the bare address is on the backend's allowed list there: come back to it and let the home page forward to `page`.
-  if (page !== "/") rememberReturnPath(page);
-  const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: origin } });
+  // Every page of that address is on the backend's allowed list, so Google comes back to `page` itself:
+  // a detour through the home page lost its way whenever the phone's browser dropped the tab's memory.
+  const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: page === "/" ? origin : `${origin}${page}` } });
   if (error) throw error;
 }
 
