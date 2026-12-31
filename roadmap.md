@@ -5,6 +5,7 @@
 - [x] Connector icons are the apps' own logos (79 files kept in the app).
 - [x] Notifications: bell with a list inside MAX fed by every alert (finished, failed, noticed, reminders); new Settings page (this device, Telegram, podcast app).
 - [x] Private podcast feed link for podcast apps (on/off, old link dies when off). Feed and wrong-link refusal tested; no episode was in the test account.
+- [x] Proof on the published site (31 Dec, 13:53 UTC): a real task finished in the background, its notification appeared under the bell as "1 new", opened the task and was marked read; the upgrade sheet sits fully on the phone-size screen.
 - [ ] Phone notifications with the app closed: needs the owner's Firebase project with the MAX app (com.neuron.max) added — its google-services.json as the GitHub secret MAX_GOOGLE_SERVICES_JSON, and the Firebase Cloud Messaging connection in this project. The app and server are ready and stay safely off until then.
 - [ ] Not built: one-time card payment, Zomato / Swiggy / Blinkit ordering, WhatsApp, Chrome extension, reminders by place.
 ## MAX works without being asked, stays signed in, looks things up on websites (29 Dec, latest)
