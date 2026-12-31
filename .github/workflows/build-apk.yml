@@ -46,8 +46,7 @@ jobs:
       - name: Add Firebase config (phone notifications)
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json; echo "Firebase config added"; else echo "GOOGLE_SERVICES_JSON secret not set - phone notifications off"; fi
+        run: python3 .github/scripts/add-firebase-config.py com.jarvis.voiceassistant
 
       - name: Sync Capacitor
         run: npx cap sync android

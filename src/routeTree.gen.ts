@@ -64,6 +64,7 @@ import { Route as ApiPublicCronBugScanRouteImport } from './routes/api/public/cr
 import { Route as ApiPublicCronMaxTasksRouteImport } from './routes/api/public/cron/max-tasks'
 import { Route as ApiPublicCronOperatorRoutinesRouteImport } from './routes/api/public/cron/operator-routines'
 import { Route as ApiPublicCronOperatorWatchesRouteImport } from './routes/api/public/cron/operator-watches'
+import { Route as ApiPublicMaxPodcastTokenRouteImport } from './routes/api/public/max-podcast.$token'
 import { Route as ApiPublicMeetingbaasWebhookRouteImport } from './routes/api/public/meetingbaas/webhook'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
 import { Route as ApiOauthGoogleReturnStateRouteImport } from './routes/api/oauth/google/return.$state'
@@ -346,6 +347,12 @@ const ApiPublicCronOperatorWatchesRoute =
     path: '/api/public/cron/operator-watches',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicMaxPodcastTokenRoute =
+  ApiPublicMaxPodcastTokenRouteImport.update({
+    id: '/api/public/max-podcast/$token',
+    path: '/api/public/max-podcast/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicMeetingbaasWebhookRoute =
   ApiPublicMeetingbaasWebhookRouteImport.update({
     id: '/api/public/meetingbaas/webhook',
@@ -427,6 +434,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/max-tasks': typeof ApiPublicCronMaxTasksRoute
   '/api/public/cron/operator-routines': typeof ApiPublicCronOperatorRoutinesRoute
   '/api/public/cron/operator-watches': typeof ApiPublicCronOperatorWatchesRoute
+  '/api/public/max-podcast/$token': typeof ApiPublicMaxPodcastTokenRoute
   '/api/public/meetingbaas/webhook': typeof ApiPublicMeetingbaasWebhookRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/oauth/google/return/$state': typeof ApiOauthGoogleReturnStateRoute
@@ -488,6 +496,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/max-tasks': typeof ApiPublicCronMaxTasksRoute
   '/api/public/cron/operator-routines': typeof ApiPublicCronOperatorRoutinesRoute
   '/api/public/cron/operator-watches': typeof ApiPublicCronOperatorWatchesRoute
+  '/api/public/max-podcast/$token': typeof ApiPublicMaxPodcastTokenRoute
   '/api/public/meetingbaas/webhook': typeof ApiPublicMeetingbaasWebhookRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/oauth/google/return/$state': typeof ApiOauthGoogleReturnStateRoute
@@ -550,6 +559,7 @@ export interface FileRoutesById {
   '/api/public/cron/max-tasks': typeof ApiPublicCronMaxTasksRoute
   '/api/public/cron/operator-routines': typeof ApiPublicCronOperatorRoutinesRoute
   '/api/public/cron/operator-watches': typeof ApiPublicCronOperatorWatchesRoute
+  '/api/public/max-podcast/$token': typeof ApiPublicMaxPodcastTokenRoute
   '/api/public/meetingbaas/webhook': typeof ApiPublicMeetingbaasWebhookRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/oauth/google/return/$state': typeof ApiOauthGoogleReturnStateRoute
@@ -613,6 +623,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/max-tasks'
     | '/api/public/cron/operator-routines'
     | '/api/public/cron/operator-watches'
+    | '/api/public/max-podcast/$token'
     | '/api/public/meetingbaas/webhook'
     | '/api/public/telegram/webhook'
     | '/api/oauth/google/return/$state'
@@ -674,6 +685,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/max-tasks'
     | '/api/public/cron/operator-routines'
     | '/api/public/cron/operator-watches'
+    | '/api/public/max-podcast/$token'
     | '/api/public/meetingbaas/webhook'
     | '/api/public/telegram/webhook'
     | '/api/oauth/google/return/$state'
@@ -735,6 +747,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/max-tasks'
     | '/api/public/cron/operator-routines'
     | '/api/public/cron/operator-watches'
+    | '/api/public/max-podcast/$token'
     | '/api/public/meetingbaas/webhook'
     | '/api/public/telegram/webhook'
     | '/api/oauth/google/return/$state'
@@ -797,6 +810,7 @@ export interface RootRouteChildren {
   ApiPublicCronMaxTasksRoute: typeof ApiPublicCronMaxTasksRoute
   ApiPublicCronOperatorRoutinesRoute: typeof ApiPublicCronOperatorRoutinesRoute
   ApiPublicCronOperatorWatchesRoute: typeof ApiPublicCronOperatorWatchesRoute
+  ApiPublicMaxPodcastTokenRoute: typeof ApiPublicMaxPodcastTokenRoute
   ApiPublicMeetingbaasWebhookRoute: typeof ApiPublicMeetingbaasWebhookRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
   ApiOauthGoogleReturnStateRoute: typeof ApiOauthGoogleReturnStateRoute
@@ -1190,6 +1204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronOperatorWatchesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/max-podcast/$token': {
+      id: '/api/public/max-podcast/$token'
+      path: '/api/public/max-podcast/$token'
+      fullPath: '/api/public/max-podcast/$token'
+      preLoaderRoute: typeof ApiPublicMaxPodcastTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/meetingbaas/webhook': {
       id: '/api/public/meetingbaas/webhook'
       path: '/api/public/meetingbaas/webhook'
@@ -1277,6 +1298,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronMaxTasksRoute: ApiPublicCronMaxTasksRoute,
   ApiPublicCronOperatorRoutinesRoute: ApiPublicCronOperatorRoutinesRoute,
   ApiPublicCronOperatorWatchesRoute: ApiPublicCronOperatorWatchesRoute,
+  ApiPublicMaxPodcastTokenRoute: ApiPublicMaxPodcastTokenRoute,
   ApiPublicMeetingbaasWebhookRoute: ApiPublicMeetingbaasWebhookRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
   ApiOauthGoogleReturnStateRoute: ApiOauthGoogleReturnStateRoute,

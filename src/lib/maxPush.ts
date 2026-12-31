@@ -7,9 +7,13 @@ import { authHeaders } from "@/lib/authHeaders";
 
 export type PushState = "on" | "off" | "denied" | "unsupported";
 let ready: Promise<boolean> | null = null;
-/** Only when AURA's Firebase is connected: registering a phone app built without Firebase would crash it. */
+/** The phone-app build adds this to its browser name only when it was built with its Firebase config. */
+export const PUSH_BUILD_MARK = "AuraPush/1";
+export const buildHasPush = (userAgent: string) => userAgent.includes(PUSH_BUILD_MARK);
+
+/** Only in an app built with Firebase, and only when the server can send: registering in a build without Firebase would crash it. */
 export function pushSupported(): Promise<boolean> {
-  if (!Capacitor.isNativePlatform()) return Promise.resolve(false);
+  if (!Capacitor.isNativePlatform() || !buildHasPush(navigator.userAgent)) return Promise.resolve(false);
   ready ??= (async () => {
     const r = await fetch("/api/max", { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify({ action: "alerts", op: "status" }) });
     return r.ok && (await r.json().catch(() => ({}))).push === true;
@@ -35,7 +39,7 @@ export async function enablePush(): Promise<PushState> {
   let p = await PushNotifications.checkPermissions();
   if (p.receive !== "granted") p = await PushNotifications.requestPermissions();
   if (p.receive !== "granted") return "denied";
-  await PushNotifications.createChannel({ id: "max", name: "MAX tasks", description: "When MAX finishes a task", importance: 5, visibility: 1 }).catch(() => {});
+  await PushNotifications.createChannel({ id: "max", name: "MAX", description: "Finished tasks, reminders and what MAX noticed", importance: 5, visibility: 1 }).catch(() => {});
   await new Promise<void>((resolve) => {
     let done = false;
     const finish = () => { if (!done) { done = true; resolve(); } };
@@ -53,7 +57,10 @@ export async function listenForPushTaps() {
   const { PushNotifications } = await import("@capacitor/push-notifications");
   await PushNotifications.addListener("pushNotificationActionPerformed", (a) => {
     const id = String(a.notification?.data?.taskId ?? "");
+    const path = String(a.notification?.data?.path ?? "");
     if (/^[0-9a-f-]{36}$/.test(id)) window.location.href = `/max?task=${id}`;
+    // Reminders and things MAX noticed open their own MAX screen.
+    else if (/^\/max(\?[\w=&-]*)?$/.test(path)) window.location.href = path;
   });
   // Keep the saved phone fresh (tokens rotate); only when permission was already given.
   if ((await PushNotifications.checkPermissions()).receive === "granted") {

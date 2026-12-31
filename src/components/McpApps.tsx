@@ -1,6 +1,7 @@
 import { PLUGIN_WIDGETS } from "./PluginWidgets";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { connectFrom, openConnectWindow } from "@/lib/connectOpen";
 import {
   ArrowLeft, ChevronRight, Link2, Loader2, Play, Plus, RefreshCw, Search, Settings2, ShieldCheck, Trash2, MessageSquare, Check,
 } from "lucide-react";
@@ -201,26 +202,33 @@ export function McpApps({ initialOpen }: { initialOpen?: string } = {}) {
   const connect = async (name: string, url: string): Promise<boolean | undefined> => {
     if (!signedIn) return void toast.info("Sign in to connect apps.");
     setBusy(url);
+    // Opened inside the tap: phone browser in the app, popup on the web, same tab when popups are blocked.
+    const win = openConnectWindow("aura-app-signin");
     try {
       const res = await fetch("/api/mcp/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-        body: JSON.stringify({ name, url }),
+        body: JSON.stringify({ name, url, from: await connectFrom() }),
       });
       const data = (await res.json()) as { status?: string; authorizationUrl?: string; error?: string };
       if (!res.ok) throw new Error(data.error || "Could not connect.");
       if (data.status === "api_key_required") {
+        win.close();
         toast.info(`${name} needs an official sign-in setup. No API key is requested.`);
         return false;
       }
       if (data.status === "oauth" && data.authorizationUrl) {
-        window.open(data.authorizationUrl, "aura-app-signin", "width=520,height=720,popup=yes");
-        toast.info(`Finish signing in to ${name} in the popup.`);
-      } else toast.success(`${name} connected`);
+        await win.go(data.authorizationUrl);
+        toast.info(`Finish signing in to ${name}.`);
+      } else {
+        win.close();
+        toast.success(`${name} connected`);
+      }
       await load();
       window.dispatchEvent(new Event("aura-apps-changed"));
       return true;
     } catch (e) {
+      win.close();
       toast.error(e instanceof Error ? e.message : "Could not connect.");
       return false;
     } finally {

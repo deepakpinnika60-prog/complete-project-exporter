@@ -6,6 +6,7 @@ import { headline, webhookTarget } from "@/lib/maxCore";
 import { enablePush, pushState, type PushState } from "@/lib/maxPush";
 import { Capacitor } from "@capacitor/core";
 import { GOOGLE_APPS } from "@/lib/googleApps";
+import { connectFrom, openConnectWindow } from "@/lib/connectOpen";
 
 async function post(path: string, body: object) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify(body) });
@@ -170,12 +171,11 @@ export function GoogleApps({ bar, only, onConnected, rows, q }: { bar?: boolean;
   if (!st || !st.ready.length) return null;
 
   async function connect(app: string, name: string) {
-    const native = Capacitor.isNativePlatform();
-    const popup = native ? null : window.open("", "aura-google", "width=520,height=700");
+    const win = openConnectWindow("aura-google");
     setBusy(app);
-    const { ok, j } = await post("/api/max", { action: "google", op: "start", app });
-    if (!ok || !j.url) { popup?.close(); setBusy(null); toast.error(j.error ?? "Couldn't open Google."); return; }
-    if (popup) popup.location.href = j.url; else window.open(j.url, "_blank");
+    const { ok, j } = await post("/api/max", { action: "google", op: "start", app, from: await connectFrom() });
+    if (!ok || !j.url) { win.close(); setBusy(null); toast.error(j.error ?? "Couldn't open Google."); return; }
+    await win.go(j.url);
     for (let i = 0; i < 60; i++) {
       await new Promise((r) => setTimeout(r, 3000));
       const now: string[] = await load().catch(() => []);
@@ -184,7 +184,7 @@ export function GoogleApps({ bar, only, onConnected, rows, q }: { bar?: boolean;
         if (onConnected && only) onConnected(only.filter((x) => !now.includes(x)));
         return;
       }
-      if (popup?.closed && i > 2) { const again: string[] = await load().catch(() => []); if (!again.includes(app)) break; }
+      if (win.closed() && i > 2) { const again: string[] = await load().catch(() => []); if (!again.includes(app)) break; }
     }
     setBusy(null);
   }

@@ -12,10 +12,17 @@ describe("Google connections", () => {
   });
   it("only the user who started connecting can finish it, within 10 minutes", async () => {
     const { makeReturnState, readReturnState } = await import("@/lib/appUserConnections.server");
-    const st = await makeReturnState(uid, "google_mail", 0);
+    const st = await makeReturnState(uid, "google_mail", undefined, 0);
     expect(await readReturnState(st, 0)).toEqual({ userId: uid, connector: "google_mail" });
     expect(await readReturnState(st.replace(uid, "00000000-0000-0000-0000-000000000000"), 0)).toBeNull();
     expect(await readReturnState(st, 11 * 60_000)).toBeNull();
+    // The return place travels inside the signed state and cannot be swapped afterwards.
+    const { peekReturnFrom } = await import("@/lib/appUserConnections.server");
+    const fromApp = await makeReturnState(uid, "google_mail", "com.neuron.max", 0);
+    expect(await readReturnState(fromApp, 0)).toEqual({ userId: uid, connector: "google_mail", from: "com.neuron.max" });
+    expect(await readReturnState(fromApp.replace(".m.", ".a."), 0)).toBeNull();
+    expect(peekReturnFrom(fromApp)).toBe("com.neuron.max");
+    expect(peekReturnFrom(st)).toBeUndefined();
   });
   it("connecting still works when no dedicated connection secret is set", async () => {
     const saved = process.env.APP_USER_CONNECTION_KEY_SECRET;
@@ -23,7 +30,7 @@ describe("Google connections", () => {
     process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-key";
     try {
       const { makeReturnState, readReturnState, encryptConnectionKey, decryptConnectionKey } = await import("@/lib/appUserConnections.server");
-      const st = await makeReturnState(uid, "google_calendar", 0);
+      const st = await makeReturnState(uid, "google_calendar", undefined, 0);
       expect(await readReturnState(st, 0)).toEqual({ userId: uid, connector: "google_calendar" });
       expect(await decryptConnectionKey(await encryptConnectionKey("goog:refresh"))).toBe("goog:refresh");
     } finally { process.env.APP_USER_CONNECTION_KEY_SECRET = saved; }

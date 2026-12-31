@@ -53,6 +53,8 @@ const Body = z.discriminatedUnion("action", [
     id: z.string().max(200).optional(),
   }),
   z.object({ action: z.literal("sessions"), op: z.enum(["list", "forget"]), site: z.string().max(80).optional() }),
+  z.object({ action: z.literal("podcast"), op: z.enum(["get", "on", "off"]) }),
+  z.object({ action: z.literal("notes"), op: z.enum(["list", "read"]), id: z.string().uuid().optional() }),
   z.object({ action: z.literal("cancel"), id: z.string().uuid() }),
   z.object({ action: z.literal("pause"), id: z.string().uuid() }),
   z.object({ action: z.literal("resume"), id: z.string().uuid() }),
@@ -64,6 +66,7 @@ const Body = z.discriminatedUnion("action", [
     action: z.literal("google"),
     op: z.enum(["status", "start", "off"]),
     app: z.enum(["google_mail", "google_calendar", "google_drive"]).optional(),
+    from: z.string().max(40).optional(),
   }),
   z.object({
     action: z.literal("mail_send"),
@@ -132,6 +135,33 @@ export const Route = createFileRoute("/api/max")({
           } catch {
             return Response.json({ error: "MAX couldn't save this setting. Try again." }, { status: 503 });
           }
+        }
+        if (body.action === "podcast") {
+          // The owner's private podcast feed link: made when they turn it on, dead when they turn it off.
+          const f = await import("@/lib/maxPodcastFeed.server");
+          try {
+            const state = body.op === "get" ? await f.feedState(user.userId) : await f.setFeed(user.userId, body.op === "on");
+            return Response.json(state, { headers: { "Cache-Control": "no-store" } });
+          } catch {
+            return Response.json({ error: "The podcast feed couldn't be changed. Try again." }, { status: 500 });
+          }
+        }
+        if (body.action === "notes") {
+          // The owner's own notification list (the bell). Read and marked through their own access rights.
+          if (body.op === "read") {
+            let q = user.sb.from("max_notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.userId).is("read_at", null);
+            if (body.id) q = q.eq("id", body.id);
+            const { error } = await q;
+            if (error) return Response.json({ error: "Couldn't update notifications." }, { status: 500 });
+          }
+          const { data, error } = await user.sb
+            .from("max_notifications")
+            .select("id,kind,title,body,path,task_id,read_at,created_at")
+            .eq("user_id", user.userId)
+            .order("created_at", { ascending: false })
+            .limit(40);
+          if (error) return Response.json({ error: "Couldn't load notifications." }, { status: 500 });
+          return Response.json({ notes: data ?? [] }, { headers: { "Cache-Control": "no-store" } });
         }
         if (body.action === "sessions") {
           // Websites MAX stays signed in on for this owner: names only, never the kept cookies.
@@ -306,9 +336,12 @@ export const Route = createFileRoute("/api/max")({
             await g.deleteConnection(user.userId, body.app);
             return Response.json({ ok: true });
           }
+          // Who started it (phone app, MAX or AURA on the web), so the return page goes back there by itself.
+          const { isConnectFrom } = await import("@/lib/connectReturn");
+          const from = isConnectFrom(body.from) ? body.from : undefined;
           if (g.directGoogle())
             return Response.json({
-              url: g.googleAuthUrl(body.app, await g.makeReturnState(user.userId, body.app)),
+              url: g.googleAuthUrl(body.app, await g.makeReturnState(user.userId, body.app, from)),
             });
           const origin =
             new URL(request.url).hostname === "localhost" && request.headers.get("x-forwarded-host")
@@ -320,7 +353,7 @@ export const Route = createFileRoute("/api/max")({
             connectorId: body.app,
             appUserId: user.userId,
             clientAPIKey: g.clientKey(body.app)!,
-            returnUrl: `${origin}/api/oauth/google/return/${await g.makeReturnState(user.userId, body.app)}`,
+            returnUrl: `${origin}/api/oauth/google/return/${await g.makeReturnState(user.userId, body.app, from)}`,
             credentialsConfiguration: { scopes: g.GOOGLE_SCOPES[body.app] },
           });
           return Response.json({ url: authorizationUrl });

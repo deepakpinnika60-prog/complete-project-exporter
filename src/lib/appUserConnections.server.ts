@@ -3,6 +3,7 @@
  * WebCrypto so it runs on Workers), plus signed return-page states for the connect flow.
  */
 import { GOOGLE_APPS, type GoogleAppId } from "@/lib/googleApps";
+import { codeFrom, fromCode, type ConnectFrom } from "@/lib/connectReturn";
 
 export const GATEWAY_BASE_URL = "https://connector-gateway.lovable.dev";
 const ID = ["https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/userinfo.profile"];
@@ -95,13 +96,19 @@ async function sign(msg: string) {
   const s = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`google-return:${msg}`)));
   return Array.from(s.slice(0, 16)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-export async function makeReturnState(userId: string, connector: GoogleAppId, now = Date.now()) {
-  const body = `${userId}.${connector}.${Math.floor((now + 10 * 60_000) / 1000)}`;
+export async function makeReturnState(userId: string, connector: GoogleAppId, from?: ConnectFrom, now = Date.now()) {
+  const code = fromCode(from);
+  const body = `${userId}.${connector}.${Math.floor((now + 10 * 60_000) / 1000)}${code ? `.${code}` : ""}`;
   return `${body}.${await sign(body)}`;
 }
-export async function readReturnState(state: string, now = Date.now()): Promise<{ userId: string; connector: GoogleAppId } | null> {
-  const m = /^([0-9a-f-]{36})\.(google_mail|google_calendar|google_drive)\.(\d+)\.([0-9a-f]{32})$/.exec(state);
+export async function readReturnState(state: string, now = Date.now()): Promise<{ userId: string; connector: GoogleAppId; from?: ConnectFrom } | null> {
+  const m = /^([0-9a-f-]{36})\.(google_mail|google_calendar|google_drive)\.(\d+)(?:\.([mjwa]))?\.([0-9a-f]{32})$/.exec(state);
   if (!m || Number(m[3]) * 1000 < now) return null;
-  if ((await sign(`${m[1]}.${m[2]}.${m[3]}`)) !== m[4]) return null;
-  return { userId: m[1], connector: m[2] as GoogleAppId };
+  if ((await sign(`${m[1]}.${m[2]}.${m[3]}${m[4] ? `.${m[4]}` : ""}`)) !== m[5]) return null;
+  const from = codeFrom(m[4]);
+  return { userId: m[1]!, connector: m[2] as GoogleAppId, ...(from ? { from } : {}) };
+}
+/** Where to send the person back, read without checking the signature: it only picks one of the four fixed return places, so an expired link still returns to the right app. */
+export function peekReturnFrom(state: string): ConnectFrom | undefined {
+  return codeFrom(/\.\d+\.([mjwa])\.[0-9a-f]{32}$/.exec(state)?.[1]);
 }

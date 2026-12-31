@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
-import { Capacitor } from "@capacitor/core";
+import { connectFrom, openConnectWindow } from "@/lib/connectOpen";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
@@ -104,7 +104,8 @@ export function AuraMaxConnectors({
     void load();
     const refresh = () => void load();
     const message = (ev: MessageEvent) => {
-      if (ev.origin === window.location.origin && ev.data?.type === "aura-mcp") refresh();
+      const type = ev.origin === window.location.origin ? ev.data?.type : null;
+      if (type === "aura-mcp" || type === "auraGoogleConnected") refresh();
     };
     window.addEventListener("aura-apps-changed", refresh);
     window.addEventListener("message", message);
@@ -135,13 +136,8 @@ export function AuraMaxConnectors({
 
   async function connectLink(name: string, url: string, connection?: MaxConnection) {
     if (state !== "ready") return;
-    const popup = connection
-      ? null
-      : window.open("", "max-app-signin", "width=520,height=720,popup=yes");
-    if (!connection && !popup) {
-      toast.error("Allow the sign-in popup, then connect again.");
-      return;
-    }
+    // Opened inside the tap: phone browser in the app, popup on the web, same tab when popups are blocked.
+    const popup = connection ? null : openConnectWindow("max-app-signin");
     setBusy(name);
     try {
       const headers = await authHeaders();
@@ -149,7 +145,7 @@ export function AuraMaxConnectors({
       const res = await fetch(connection ? "/api/mcp/disconnect" : "/api/mcp/connect", {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify(connection ? { id: connection.id } : { name, url }),
+        body: JSON.stringify(connection ? { id: connection.id } : { name, url, from: await connectFrom() }),
       });
       const data = (await res.json()) as { error?: string; status?: string; authorizationUrl?: string };
       if (!res.ok) throw new Error(data.error || "The app could not complete this request.");
@@ -157,8 +153,8 @@ export function AuraMaxConnectors({
         toast.success(`${name} disconnected`);
         setManage(undefined);
       } else if (data.status === "oauth" && data.authorizationUrl && popup) {
-        popup.location.href = data.authorizationUrl;
-        toast.info(`Finish ${name} sign-in in the popup.`);
+        await popup.go(data.authorizationUrl);
+        toast.info(`Finish signing in to ${name}.`);
       } else {
         popup?.close();
         if (data.status === "api_key_required")
@@ -177,20 +173,18 @@ export function AuraMaxConnectors({
   async function connectGoogle(app: MaxCatalogApp) {
     const id = app.googleId;
     if (!id) return;
-    const native = Capacitor.isNativePlatform();
-    const popup = native ? null : window.open("", "aura-google", "width=520,height=700");
+    const popup = openConnectWindow("aura-google");
     setBusy(app.name);
     try {
       const headers = await authHeaders();
       const res = await fetch("/api/max", {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "google", op: "start", app: id }),
+        body: JSON.stringify({ action: "google", op: "start", app: id, from: await connectFrom() }),
       });
       const data = (await res.json()) as { url?: string; error?: string };
       if (!res.ok || !data.url) throw new Error(data.error ?? "Couldn't open Google.");
-      if (popup) popup.location.href = data.url;
-      else window.open(data.url, "_blank");
+      await popup.go(data.url);
       setSheet(undefined);
       for (let i = 0; i < 60; i++) {
         await new Promise((r) => setTimeout(r, 3000));
@@ -199,10 +193,10 @@ export function AuraMaxConnectors({
           toast.success(`${app.name} connected.`);
           return;
         }
-        if (popup?.closed && i > 2) break;
+        if (popup.closed() && i > 2) break;
       }
     } catch (e) {
-      popup?.close();
+      popup.close();
       toast.error(e instanceof Error ? e.message : "Couldn't open Google.");
     } finally {
       setBusy(undefined);

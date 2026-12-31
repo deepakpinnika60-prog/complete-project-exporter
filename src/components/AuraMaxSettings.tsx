@@ -39,6 +39,7 @@ import { Switch } from "@/components/ui/switch";
 import { AuraMaxBrand } from "@/components/AuraMaxBrand";
 import { shareUrl } from "@/lib/siteUrl";
 import { MAX_CALL_VIEWS } from "@/components/AuraMaxVoice";
+import { MaxNotifySettings } from "@/components/MaxNotifications";
 import { MaxProactive, MaxSignins } from "@/components/MaxWatch";
 
 /** The voices on offer, with the character each one has. */
@@ -188,7 +189,10 @@ export function MaxSettings({
   onRecord,
   onDeleteRecord,
   alerts,
+  startPage,
 }: {
+  /** Opens straight on one settings page (from the notification list). */
+  startPage?: "notifications" | undefined;
   secrets: MaxSecret[];
   call: MaxWorkspaceCall;
   onRecord: (record: WorkspaceRow) => void;
@@ -220,32 +224,18 @@ export function MaxSettings({
   const [working, setWorking] = useState(false);
   const [resetText, setResetText] = useState("");
   useEffect(() => {
+    if (open && startPage) setPage(startPage);
     if (!open) {
       setPage("main");
       setImportText("");
       setResetText("");
     }
-  }, [open]);
+  }, [open, startPage]);
   const leave = (action: () => void) => () => {
     onClose();
     action();
   };
   const device = maxDeviceName(typeof navigator === "undefined" ? "" : navigator.userAgent);
-  const canNotify = typeof window !== "undefined" && "Notification" in window;
-  async function toggleNotify(on: boolean) {
-    if (on) {
-      if (!canNotify) return;
-      const answer =
-        Notification.permission === "granted"
-          ? "granted"
-          : await Notification.requestPermission().catch(() => "denied" as const);
-      if (answer !== "granted") {
-        toast.error("Notifications are blocked for this site. Allow them in your browser settings.");
-        return;
-      }
-    }
-    await onPrefs({ notify: on });
-  }
   return (
     <Dialog
       open={open}
@@ -491,24 +481,7 @@ export function MaxSettings({
             <MaxProactive name={prefs.agentName} onUpgrade={leave(onUpgrade)} onConnectors={leave(onConnectors)} />
           )}
           {page === "notifications" && (
-            <>
-              <div className="mx-set-card">
-                <label className="mx-set-row mx-set-toggle">
-                  <span>Allow notifications</span>
-                  <Switch
-                    checked={prefs.notify && canNotify}
-                    disabled={!canNotify}
-                    onCheckedChange={(v) => void toggleNotify(v)}
-                    aria-label="Allow notifications"
-                  />
-                </label>
-              </div>
-              <p className="mx-set-note">
-                {canNotify
-                  ? `Be notified on this device when ${prefs.agentName} finishes a task while MAX is open in the background.`
-                  : "This device's browser can't show notifications."}
-              </p>
-            </>
+            <MaxNotifySettings name={prefs.agentName} notify={prefs.notify} onNotify={(on) => onPrefs({ notify: on })} />
           )}
           {page === "voice" && (
             <>

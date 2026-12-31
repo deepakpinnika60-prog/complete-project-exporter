@@ -12,6 +12,9 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
+    // Set by the build only when the Firebase config for this app id was added. The site reads it
+    // before it registers the phone for notifications: registering in a build without Firebase crashes the app.
+    ...(process.env["CAP_PUSH"] === "1" ? { appendUserAgent: "AuraPush/1" } : {}),
   },
   plugins: {
     LocalNotifications: {

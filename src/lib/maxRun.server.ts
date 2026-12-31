@@ -6,7 +6,7 @@ export async function runMaxBackground(budgetMs: number): Promise<{ reminders: n
   const { advanceForAWhile } = await import("@/lib/maxBackground");
   // A failed reminder check or repeat start must not hold back the tasks that are waiting.
   // A reminder that becomes due while the app is closed is also sent to the phone and Telegram.
-  const tell = async (userId: string, title: string) => { await (await import("@/lib/maxAlerts.server")).notifyMax(userId, "Reminder", title); };
+  const tell = async (userId: string, title: string) => { await (await import("@/lib/maxAlerts.server")).notifyMax(userId, "Reminder", title, "/max?tab=feed", "reminder"); };
   const reminders = await settleMaxReminders(supabaseAdmin, undefined, Date.now(), tell).catch((e) => { console.error("[max] reminders failed", e instanceof Error ? e.message : e); return 0; });
   const repeats = await startDueRepeats(5, false).catch((e) => { console.error("[max] repeats failed", e instanceof Error ? e.message : e); return 0; });
   // Working without being asked: due morning briefings start as tasks (picked up just below), then mail, calendar and goals are looked at.

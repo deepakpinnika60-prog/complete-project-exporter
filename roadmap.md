@@ -1,3 +1,12 @@
+## MAX: return to the app after connecting, notifications, new look, real app logos (31 Dec, latest)
+- [x] Connecting Google apps or other apps now comes back by itself: into the phone app, to the MAX tab, or closes the popup. Checked in the test browser (web return and the phone-app return link). Not checked on a real phone.
+- [x] Upgrade sheet was stuck in the top corner on phones on the published site only; cause found (published styles dropped one position rule) and fixed, with a test that stops it returning.
+- [x] Chat first screen, top bar, bottom bar, Feed, Ideas, Goals, Library restyled (blue and white, one title style, round controls); checked on phone light/dark and desktop.
+- [x] Connector icons are the apps' own logos (79 files kept in the app).
+- [x] Notifications: bell with a list inside MAX fed by every alert (finished, failed, noticed, reminders); new Settings page (this device, Telegram, podcast app).
+- [x] Private podcast feed link for podcast apps (on/off, old link dies when off). Feed and wrong-link refusal tested; no episode was in the test account.
+- [ ] Phone notifications with the app closed: needs the owner's Firebase project with the MAX app (com.neuron.max) added — its google-services.json as the GitHub secret MAX_GOOGLE_SERVICES_JSON, and the Firebase Cloud Messaging connection in this project. The app and server are ready and stay safely off until then.
+- [ ] Not built: one-time card payment, Zomato / Swiggy / Blinkit ordering, WhatsApp, Chrome extension, reminders by place.
 ## MAX works without being asked, stays signed in, looks things up on websites (29 Dec, latest)
 - [x] Watch for me: every half hour MAX looks at Gmail, Google Calendar and goals and puts what needs the owner at the top of the Feed ("Noticed for you") with a notification. Real AI test on sample mail: it picked the invoice and the moved interview, ignored the sale, the one-time code and a mail that tried to give MAX orders. The half-hourly pass ran against the real database (once, then correctly did nothing in the same minute).
 - [x] Prepare things for me: for mail that needs the owner MAX starts a summary and a draft reply by itself (2 a day at most). Nothing is sent without approval.

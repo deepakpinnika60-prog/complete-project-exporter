@@ -979,6 +979,43 @@ export type Database = {
           },
         ]
       }
+      max_notifications: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          kind: string
+          path: string
+          read_at: string | null
+          task_id: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          path?: string
+          read_at?: string | null
+          task_id?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          path?: string
+          read_at?: string | null
+          task_id?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       max_push_tokens: {
         Row: {
           platform: string

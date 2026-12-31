@@ -2,6 +2,7 @@
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { parseConnectDone } from "@/lib/connectReturn";
 import { appHome, appSignInUrl, isAppScheme, newHandoffKeys, openInApp, parseAppReturn } from "@/lib/appHandoff";
 
 const KEY_STORE = "aura.handoffKey";
@@ -44,6 +45,14 @@ export async function listenForAppReturn(): Promise<void> {
   if (!inPhoneApp()) return;
   const { App } = await import("@capacitor/app");
   const finish = async (url: string | undefined) => {
+    // Back from connecting an app in the phone's browser: close that browser and let the open screen refresh.
+    const done = parseConnectDone(url);
+    if (done) {
+      import("@capacitor/browser").then(({ Browser }) => Browser.close()).catch(() => {});
+      window.dispatchEvent(new Event("aura-apps-changed"));
+      window.dispatchEvent(new CustomEvent("max-connect-done", { detail: done }));
+      return;
+    }
     const sealed = parseAppReturn(url);
     const saved = sealed ? localStorage.getItem(KEY_STORE) : null;
     if (!sealed || !saved) return;

@@ -89,34 +89,61 @@ export async function pushToPhones(userId: string, title: string, body: string, 
   return sent;
 }
 
-/** Tells the owner the task finished: phone notification (Firebase) and Telegram, whichever they turned on. */
-export async function notifyMaxFinished(userId: string, goal: string, status: string, result: string | null, error: string | null, taskId = "") {
-  goal = (await import("@/lib/maxEmployees")).employeeLabel(goal);
+export type MaxNoteKind = "done" | "failed" | "noticed" | "reminder" | "info";
+const NOTE_KEEP = 60;
+/** Only MAX's own screens can be opened from a notification. */
+const safePath = (path: string) => (path.startsWith("/max") ? path.slice(0, 200) : "/max");
+
+/** Every alert is first written to the person's notification list in MAX (the bell), so it is never lost when a phone or Telegram is not set up. */
+export async function recordNotice(userId: string, kind: MaxNoteKind, title: string, body: string, path: string, taskId?: string) {
   try {
-    const { headline } = await import("@/lib/maxCore");
-    await pushToPhones(userId, status === "done" ? "MAX finished your task" : "MAX couldn't finish",
-      status === "done" ? `${goal.slice(0, 80)} — ${headline(result ?? "", 120)}` : goal.slice(0, 140),
-      { taskId, path: taskId ? `/max?task=${taskId}` : "/max" }).catch((e) => console.error("[max] push error", e));
-  } catch (e) { console.error("[max] push error", e); }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("max_notifications").insert({
+      user_id: userId, kind, title: title.trim().slice(0, 160) || "MAX", body: body.trim().slice(0, 600), path: safePath(path),
+      ...(taskId && /^[0-9a-f-]{36}$/.test(taskId) ? { task_id: taskId } : {}),
+    });
+    // Keep the list short: drop everything older than the newest NOTE_KEEP.
+    const { data: old } = await supabaseAdmin.from("max_notifications").select("created_at").eq("user_id", userId).order("created_at", { ascending: false }).range(NOTE_KEEP, NOTE_KEEP);
+    const cut = old?.[0]?.created_at;
+    if (cut) await supabaseAdmin.from("max_notifications").delete().eq("user_id", userId).lte("created_at", cut);
+  } catch (e) { console.error("[max] notification not saved", e); }
+}
+
+async function toTelegram(userId: string, text: string) {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin.from("max_telegram_links").select("chat_id").eq("user_id", userId).maybeSingle();
     if (!data) return;
-    const { headline } = await import("@/lib/maxCore");
-    const body = status === "done"
-      ? `✅ MAX finished: ${goal.slice(0, 160)}\n\n${headline(result ?? "", 600)}`
-      : `⚠️ MAX couldn't finish: ${goal.slice(0, 160)}\n${(error ?? "").slice(0, 200)}`;
-    await (await tg()).telegramApi("sendMessage", { chat_id: data.chat_id, text: `${body}\n\nOpen it: ${SITE}/max`, disable_web_page_preview: true });
+    await (await tg()).telegramApi("sendMessage", { chat_id: data.chat_id, text: text.slice(0, 1200), disable_web_page_preview: true });
   } catch (e) { console.error("[max] telegram alert failed", e); }
 }
 
-/** Tells the owner something MAX noticed or a reminder that is due: phone notification and Telegram, whichever they turned on. */
-export async function notifyMax(userId: string, title: string, body: string, path = "/max?tab=feed") {
-  try { await pushToPhones(userId, title.slice(0, 90), body.slice(0, 300), { path }); } catch (e) { console.error("[max] push error", e); }
-  try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin.from("max_telegram_links").select("chat_id").eq("user_id", userId).maybeSingle();
-    if (!data) return;
-    await (await tg()).telegramApi("sendMessage", { chat_id: data.chat_id, text: `${title}\n${body}\n\nOpen it: ${SITE}${path}`.slice(0, 1200), disable_web_page_preview: true });
-  } catch (e) { console.error("[max] telegram alert failed", e); }
+/** The one way MAX tells its owner something: the in-app list, then the phone, then Telegram. One failing never stops the others. */
+export async function deliverNotice(userId: string, n: { kind: MaxNoteKind; title: string; body: string; path: string; taskId?: string; telegram?: string }) {
+  const path = safePath(n.path);
+  await recordNotice(userId, n.kind, n.title, n.body, path, n.taskId);
+  try { await pushToPhones(userId, n.title.slice(0, 90), n.body.slice(0, 300), { path, ...(n.taskId ? { taskId: n.taskId } : {}) }); } catch (e) { console.error("[max] push error", e); }
+  await toTelegram(userId, n.telegram ?? `${n.title}\n${n.body}\n\nOpen it: ${SITE}${path}`);
+}
+
+/** Tells the owner the task finished. */
+export async function notifyMaxFinished(userId: string, goal: string, status: string, result: string | null, error: string | null, taskId = "") {
+  goal = (await import("@/lib/maxEmployees")).employeeLabel(goal);
+  const { headline } = await import("@/lib/maxCore");
+  const done = status === "done";
+  await deliverNotice(userId, {
+    kind: done ? "done" : "failed",
+    title: done ? "MAX finished your task" : "MAX couldn't finish",
+    body: done ? `${goal.slice(0, 80)} — ${headline(result ?? "", 120)}` : goal.slice(0, 140),
+    path: taskId ? `/max?task=${taskId}` : "/max",
+    ...(taskId ? { taskId } : {}),
+    telegram: done
+      ? `✅ MAX finished: ${goal.slice(0, 160)}\n\n${headline(result ?? "", 600)}\n\nOpen it: ${SITE}/max`
+      : `⚠️ MAX couldn't finish: ${goal.slice(0, 160)}\n${(error ?? "").slice(0, 200)}\n\nOpen it: ${SITE}/max`,
+  });
+}
+
+/** Tells the owner something MAX noticed or a reminder that is due. */
+export async function notifyMax(userId: string, title: string, body: string, path = "/max?tab=feed", kind: MaxNoteKind = "noticed") {
+  await deliverNotice(userId, { kind, title, body, path });
 }

@@ -124,6 +124,9 @@ import { GoogleApps, SendTo } from "@/components/MaxExtras";
 import { MaxSelfPanel } from "@/components/MaxSelfPanel";
 import { MaxProcess } from "@/components/ChatProcess";
 import { AuraMaxUpgrade, type MaxUpgradeAsk } from "@/components/AuraMaxUpgrade";
+import { MaxBell, MaxNotesSheet, refreshMaxNotes, useMaxNotes } from "@/components/MaxNotifications";
+import { noteTarget, type MaxAlert } from "@/lib/maxNotes";
+import { CONNECT_NOTE } from "@/lib/connectReturn";
 import { shareUrl } from "@/lib/siteUrl";
 import { maxPhases } from "@/lib/maxPhases";
 import { ApprovalQueue, EmployeeBanner } from "@/components/MaxEmployees";
@@ -505,6 +508,27 @@ function MaxPage() {
   const photoRef = useRef<HTMLInputElement>(null);
   const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null);
   useEffect(() => {
+    // Back from connecting an app in this same tab (popups blocked) or in the phone's browser: say how it went.
+    try {
+      const raw = sessionStorage.getItem(CONNECT_NOTE);
+      if (raw) {
+        sessionStorage.removeItem(CONNECT_NOTE);
+        const note = JSON.parse(raw) as { name?: unknown; ok?: unknown };
+        const name = typeof note.name === "string" ? note.name.slice(0, 40) : "App";
+        if (note.ok === true) toast.success(`${name} connected.`);
+        else toast.error(`${name} was not connected. Try again.`);
+      }
+    } catch {
+      /* storage blocked */
+    }
+    const done = (e: Event) => {
+      const d = (e as CustomEvent<{ ok?: boolean }>).detail;
+      if (d && d.ok === false) toast.error("The app was not connected. Try again.");
+    };
+    window.addEventListener("max-connect-done", done);
+    return () => window.removeEventListener("max-connect-done", done);
+  }, []);
+  useEffect(() => {
     const listener = (e: Event) => {
       e.preventDefault();
       setInstallPrompt(e as InstallPrompt);
@@ -577,6 +601,8 @@ function MaxPage() {
   const [sending, setSending] = useState(false);
   // Why MAX's upgrade sheet is open: a free limit was reached, or the person tapped Upgrade. Null keeps it closed.
   const [upgrade, setUpgrade] = useState<MaxUpgradeAsk | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [settingsPage, setSettingsPage] = useState<"notifications" | undefined>(undefined);
   const upgradeOpen = upgrade !== null;
   const [ultra, setUltra] = useState(true);
   useEffect(() => {
@@ -636,18 +662,9 @@ function MaxPage() {
     // Tell the user when a task they watched start finishes while the page is open.
     for (const t of next) {
       const was = seen.current.get(t.id);
-      if (was && isActive(was) && t.status === "done") {
-        toast.success(`MAX finished: ${employeeLabel(t.goal).slice(0, 60)}`);
-        // Phone alert when AURA is in the background (only if the user allowed notifications).
-        try {
-          if (notifyRef.current && document.hidden && "Notification" in window && Notification.permission === "granted")
-            new Notification("MAX finished your task", {
-              body: employeeLabel(t.goal).slice(0, 120),
-              tag: t.id,
-            });
-        } catch {
-          /* not supported */
-        }
+      if (was && isActive(was) && !isActive(t.status)) {
+        // The notification list announces it (toast, bell, and a device alert when MAX is in the background).
+        refreshMaxNotes();
       }
       seen.current.set(t.id, t.status);
     }
@@ -1229,6 +1246,18 @@ function MaxPage() {
     setHubTab(tab);
     setHub(true);
   };
+  const openNote = (n: MaxAlert) => {
+    setNotesOpen(false);
+    void notes.read(n.id);
+    const to = noteTarget(n.path);
+    if (to.task) openTask(to.task);
+    else {
+      setPane(to.tab ?? "feed");
+      setHub(false);
+      setShowList(false);
+    }
+  };
+  const notes = useMaxNotes(signedIn === true, notifyRef.current, (n) => openNote(n));
   const title = conversations.find((c) => c.id === conversationId)?.title ?? "Main conversation";
   async function createConversation() {
     setFresh(false);
@@ -1671,6 +1700,7 @@ function MaxPage() {
             </span>
           </button>
           <div className="mx-header-actions">
+            <MaxBell unread={notes.unread} onClick={() => setNotesOpen(true)} />
             <Button
               variant="ghost"
               size="icon"
@@ -1890,121 +1920,75 @@ function MaxPage() {
                       ))}
                     </div>
                   ) : (
-                    <div className="mx-welcome">
-                      <p className="mx-chat-caption">
-                        {new Date().toLocaleTimeString("en-IN", {
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
-                      </p>
-                      <div className="mx-bubble mx-bubble-agent">
+                    <div className="mx-welcome mx-hello">
+                      <div className="mx-hello-top">
+                        <span className="mx-hello-figure" aria-hidden="true">
+                          <i />
+                          <AuraMaxBrand size={104} />
+                        </span>
                         <h1>Hi, I’m {agentName}.</h1>
                         <p>
                           Hand me the research, the planning and the follow-ups. I work through
-                          them step by step and bring back something you can use.
+                          them on my own computer and bring back something you can use.
                         </p>
                       </div>
-                      <div className="mx-bubble mx-bubble-agent">
-                        <p>How I work:</p>
-                        <ul>
-                          <li>I have my own computer, so I can keep working while you’re away.</li>
-                          <li>I research a question, compare sources and work through data.</li>
-                          <li>Important actions stay in your hands — I ask before anything leaves.</li>
-                        </ul>
-                      </div>
-                      <div className="mx-bubble mx-bubble-agent">
-                        <p>What would you like to work on?</p>
-                        <div className="mx-options">
-                          {[
-                            {
-                              Icon: Globe,
-                              title: "Go deeper",
-                              text: "Research with sources",
-                              goal: IDEAS[5]?.g ?? "",
-                            },
-                            {
-                              Icon: BarChart3,
-                              title: "Make it add up",
-                              text: "Analyse data & create charts",
-                              goal: IDEAS[10]?.g ?? "",
-                            },
-                            {
-                              Icon: CalendarDays,
-                              title: "Clear my day",
-                              text: "Your personal morning brief",
-                              goal: IDEAS[3]?.g ?? "",
-                            },
-                          ].map((x) => (
-                            <button type="button" key={x.title} onClick={() => pickIdea(x.goal)}>
-                              <x.Icon size={19} />
-                              <span>
-                                {x.title}
-                                <small>{x.text}</small>
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="mx-bubble mx-bubble-agent mx-apps-card">
-                        <strong>Connect your apps</strong>
+                      <div className="mx-options" role="group" aria-label="What would you like to work on?">
                         {[
                           {
-                            id: "gmail",
-                            name: "Gmail",
-                            text: "Read your inbox and draft replies",
+                            Icon: Globe,
+                            title: "Go deeper",
+                            text: "Research with sources",
+                            goal: IDEAS[5]?.g ?? "",
                           },
                           {
-                            id: "google-calendar",
-                            name: "Google Calendar",
-                            text: "See your week and find free time",
+                            Icon: BarChart3,
+                            title: "Make it add up",
+                            text: "Analyse data & create charts",
+                            goal: IDEAS[10]?.g ?? "",
                           },
                           {
-                            id: "google-drive",
-                            name: "Google Drive",
-                            text: "Find and summarise your documents",
+                            Icon: CalendarDays,
+                            title: "Clear my day",
+                            text: "Your personal morning brief",
+                            goal: IDEAS[3]?.g ?? "",
                           },
-                        ].map((app) => (
-                          <button
-                            type="button"
-                            key={app.id}
-                            className="mx-app-row"
-                            aria-label={`Explore ${app.name} connection`}
-                            onClick={() => openHub("apps")}
-                          >
-                            <AuraMaxAppIcon id={app.id} name={app.name} />
+                        ].map((x) => (
+                          <button type="button" key={x.title} onClick={() => pickIdea(x.goal)}>
+                            <x.Icon size={20} />
                             <span>
-                              <strong>{app.name}</strong>
-                              <small>{app.text}</small>
+                              {x.title}
+                              <small>{x.text}</small>
                             </span>
+                            <ChevronRight size={18} aria-hidden="true" />
                           </button>
                         ))}
-                        <div className="mx-app-more">
+                      </div>
+                      <button
+                        type="button"
+                        className="mx-hello-apps"
+                        aria-label="Explore all connectors"
+                        onClick={() => openHub("apps")}
+                      >
+                        <span className="mx-hello-logos" aria-hidden="true">
                           {[
+                            { id: "gmail", name: "Gmail" },
+                            { id: "google-calendar", name: "Google Calendar" },
+                            { id: "google-drive", name: "Google Drive" },
                             { id: "notion", name: "Notion" },
                             { id: "github", name: "GitHub" },
-                            { id: "slack", name: "Slack" },
                           ].map((app) => (
-                            <button
-                              type="button"
-                              key={app.id}
-                              aria-label={`Explore ${app.name} connection`}
-                              onClick={() => openHub("apps")}
-                            >
-                              <AuraMaxAppIcon id={app.id} name={app.name} />
-                            </button>
+                            <AuraMaxAppIcon key={app.id} id={app.id} name={app.name} />
                           ))}
-                          <button
-                            type="button"
-                            aria-label="Explore all connectors"
-                            onClick={() => openHub("apps")}
-                          >
-                            <Plus size={19} />
-                          </button>
-                        </div>
-                      </div>
+                        </span>
+                        <span>
+                          <strong>Connect your apps</strong>
+                          <small>Gmail, Calendar, Drive and more</small>
+                        </span>
+                        <ChevronRight size={18} aria-hidden="true" />
+                      </button>
                       <p className="mx-welcome-note">
                         <ShieldCheck size={14} />
-                        Important actions stay in your hands.
+                        Important actions stay in your hands — I ask before anything leaves.
                       </p>
                     </div>
                   )}
@@ -2337,7 +2321,11 @@ function MaxPage() {
       />
       <MaxSettings
         open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        startPage={settingsPage}
+        onClose={() => {
+          setSettingsOpen(false);
+          setSettingsPage(undefined);
+        }}
         prefs={prefs}
         onPrefs={(patch) => savePrefs({ ...prefs, ...patch })}
         ultra={ultra}
@@ -2364,6 +2352,18 @@ function MaxPage() {
           void supabase.auth.signOut().catch(() => {}).finally(() => {
             window.location.replace("/max");
           });
+        }}
+      />
+      <MaxNotesSheet
+        open={notesOpen}
+        notes={notes.notes}
+        onClose={() => setNotesOpen(false)}
+        onOpen={openNote}
+        onReadAll={() => void notes.read()}
+        onSettings={() => {
+          setNotesOpen(false);
+          setSettingsPage("notifications");
+          setSettingsOpen(true);
         }}
       />
       <MaxInvite open={inviteOpen} onClose={() => setInviteOpen(false)} name={agentName} />

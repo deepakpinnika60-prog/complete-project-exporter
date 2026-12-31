@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { readJson } from "@/lib/requestGuard.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { isConnectFrom } from "@/lib/connectReturn";
 import { authUserId, err, json, originOf, publicConnection, type ConnectionRow } from "@/lib/mcpServer.server";
 
 export const Route = createFileRoute("/api/mcp/connect")({
@@ -9,7 +10,7 @@ export const Route = createFileRoute("/api/mcp/connect")({
       POST: async ({ request }) => {
         try {
           const userId = await authUserId(request);
-          const body = (await readJson(request)) as { name?: string; url?: string; apiKey?: string };
+          const body = (await readJson(request)) as { name?: string; url?: string; apiKey?: string; from?: unknown };
           const name = (body.name ?? "").trim().slice(0, 60);
           const url = (body.url ?? "").trim();
           if (!name) return err("Give the app a name.");
@@ -84,7 +85,8 @@ export const Route = createFileRoute("/api/mcp/connect")({
               name,
               url: parsed.toString(),
               status: "pending",
-              auth_meta: JSON.parse(JSON.stringify(result.meta)) as never,
+              // `back` remembers where the person started, so the return page goes there by itself.
+              auth_meta: JSON.parse(JSON.stringify({ ...result.meta, ...(isConnectFrom(body.from) ? { back: body.from } : {}) })) as never,
               secret_ciphertext: await sealSecret(result.secret),
               oauth_state: state,
             })

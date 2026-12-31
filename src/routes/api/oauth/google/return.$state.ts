@@ -10,22 +10,27 @@ export const Route = createFileRoute("/api/oauth/google/return/$state")({
     handlers: {
       GET: async ({ request, params }) => {
         const url = new URL(request.url);
-        const page = (ok: boolean, msg: string) => new Response(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>AURA</title></head><body style="font-family:Georgia,serif;background:#1E1C19;color:#F3EEE7;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center;padding:24px"><div><h1 style="font-weight:400">${ok ? "Connected" : "Not connected"}</h1><p style="color:#B8AFA3">${msg}</p></div><script>try{window.opener&&window.opener.postMessage({type:"auraGoogleConnected",ok:${ok}},location.origin)}catch(e){}setTimeout(function(){window.close()},1500)</script></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
-        const { readReturnState, saveConnectionKeyForUser, GATEWAY_BASE_URL } = await import("@/lib/appUserConnections.server");
+        const { readReturnState, peekReturnFrom, saveConnectionKeyForUser, GATEWAY_BASE_URL } = await import("@/lib/appUserConnections.server");
+        const { connectReturnResponse } = await import("@/lib/connectReturn");
+        const { googleAppName } = await import("@/lib/googleApps");
         const st = await readReturnState(params.state);
-        if (!st) return page(false, "This link expired. Go back to AURA and tap Connect again.");
-        if (url.searchParams.get("success") !== "true") return page(false, "Google sign-in was cancelled. You can try again from AURA.");
+        const from = st?.from ?? peekReturnFrom(params.state);
+        const app = st?.connector ?? "google";
+        const name = st ? googleAppName(st.connector) : "Google";
+        const page = (ok: boolean, text: string) => connectReturnResponse({ ok, app, name, text, from, message: "auraGoogleConnected" });
+        if (!st) return page(false, "This link expired. Tap Connect again.");
+        if (url.searchParams.get("success") !== "true") return page(false, "Google sign-in was cancelled. You can try again.");
         const code = url.searchParams.get("code");
-        if (!code) return page(true, "You can go back to AURA now.");
+        if (!code) return page(true, "MAX can now work in this Google app for you.");
         try {
           const { exchangeAppUserOAuthCode } = await import("@/integrations/lovable/appUserConnector");
           const { connectionAPIKey, connectorId } = await exchangeAppUserOAuthCode(GATEWAY_BASE_URL, code);
-          if (connectorId !== st.connector) return page(false, "Something didn't match. Please try again from AURA.");
+          if (connectorId !== st.connector) return page(false, "Something didn't match. Please try again.");
           await saveConnectionKeyForUser(st.userId, connectorId, connectionAPIKey);
-          return page(true, "MAX can now work in this Google app for you. Go back to AURA.");
+          return page(true, "MAX can now work in this Google app for you.");
         } catch (e) {
           console.error("[google] connect failed", e instanceof Error ? e.message : e);
-          return page(false, "Google didn't finish the connection. Please try again from AURA.");
+          return page(false, "Google didn't finish the connection. Please try again.");
         }
       },
     },

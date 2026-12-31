@@ -7,6 +7,8 @@ on:
     paths:
       - .github/workflows/build-max-apk.yml
       - .github/scripts/*max*android*
+      - .github/scripts/*firebase*
+      - src/lib/maxPush.ts
       - capacitor.config.ts
       - src/routes/max.tsx
       - src/components/AuraMax*
@@ -47,6 +49,12 @@ jobs:
           python3 .github/scripts/prepare-max-android.py
           mkdir -p dist
           printf '<!doctype html><html><body>MAX requires an internet connection.</body></html>' > dist/index.html
+      - name: Add Firebase config (phone notifications)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.MAX_GOOGLE_SERVICES_JSON || secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          python3 .github/scripts/test_add_firebase_config.py
+          python3 .github/scripts/add-firebase-config.py com.neuron.max
       - name: Install Android SDK platform
         run: |
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
