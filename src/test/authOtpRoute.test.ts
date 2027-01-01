@@ -14,6 +14,25 @@ beforeEach(() => { vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-signing-secret"
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("e-mailed codes: limits, expiry, replay and safe errors", () => {
+  it("sends the code as MAX when MAX asked for it, and as AURA otherwise", async () => {
+    mocks.rpc.mockResolvedValue({ data: true, error: null });
+    type Mail = { from: string; subject: string; html: string; text: string };
+    const mail = (i: number) => JSON.parse(String((fetcher.mock.calls[i]?.[1] as RequestInit).body)) as Mail;
+    await post({ action: "signup-send", email: "a@b.co", app: "max" });
+    const max = mail(0);
+    expect(max.from).toBe("MAX <auth@auramax.space>");
+    expect(max.subject).toMatch(/^\d{6} is your MAX code$/);
+    expect(max.html).toContain("/max-icon-192.png");
+    expect(max.html + max.text).not.toContain("AURA");
+    await post({ action: "signup-send", email: "a@b.co" });
+    await post({ action: "signup-send", email: "a@b.co", app: "other" });
+    for (const aura of [mail(1), mail(2)]) {
+      expect(aura.from).toBe("AURA <auth@auramax.space>");
+      expect(aura.subject).toMatch(/^\d{6} is your AURA code$/);
+      expect(aura.html).toContain("/aura-icon.png");
+      expect(aura.html + aura.text).not.toContain("MAX");
+    }
+  });
   it("stores only hashes, applies the hourly cap and never returns the code", async () => {
     mocks.rpc.mockResolvedValue({ data: true, error: null });
     const res = await post({ action: "signup-send", email: "New@Example.com" });

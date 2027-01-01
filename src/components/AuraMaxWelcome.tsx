@@ -83,7 +83,8 @@ export function AuraMaxOpening() {
 type View = "start" | "signin" | "signup" | "confirm" | "forgot" | "otp" | "newkey";
 
 async function otpApi(body: Record<string, string>): Promise<{ ticket?: string; resetTicket?: string }> {
-  const res = await fetch("/api/auth-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  // "app" tells the server to send the code e-mail as MAX, not AURA.
+  const res = await fetch("/api/auth-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, app: "max" }) });
   const data = (await res.json().catch(() => ({}))) as { ticket?: string; resetTicket?: string; error?: string };
   if (!res.ok) throw new Error(data.error || "That did not work. Try again.");
   return data;

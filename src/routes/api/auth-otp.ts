@@ -1,11 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { SITE_URL } from "@/lib/siteUrl";
 
 /**
  * Sign-up and forgot-password via 6-digit codes e-mailed through Resend.
  * The code never reaches the browser; the server keeps only keyed hashes (aura_otp_challenges)
  * so wrong tries are counted and a used code cannot be replayed.
  */
-async function sendCode(email: string, code: string, kind: "signup" | "reset") {
+/** The code e-mail wears the name, mark and colour of the app that asked for it, so a MAX sign-up never reads as AURA. */
+const BRANDS = {
+  aura: { name: "AURA", color: "#b87333", icon: `${SITE_URL}/aura-icon.png`, font: "Georgia,serif" },
+  max: { name: "MAX", color: "#3b78d8", icon: `${SITE_URL}/max-icon-192.png`, font: "Arial,Helvetica,sans-serif" },
+} as const;
+type Brand = keyof typeof BRANDS;
+
+async function sendCode(email: string, code: string, kind: "signup" | "reset", brand: Brand) {
   let key = process.env["RESEND_API_KEY"];
   if (!key) {
     // The key lives in the owner's vault: ask it again before giving up.
@@ -15,12 +23,13 @@ async function sendCode(email: string, code: string, kind: "signup" | "reset") {
     if (!key) { console.warn("[aura] mail key missing"); return false; }
   }
   const heading = kind === "signup" ? "Confirm your email" : "Reset your password";
-  const line = kind === "signup" ? "Use this code to finish creating your AURA account." : "Use this code to reset your AURA password.";
-  const html = `<div style="font-family:Georgia,serif;max-width:480px;margin:0 auto;padding:32px;background:#ffffff;color:#1c1c1e"><p style="letter-spacing:4px;font-size:12px;color:#b87333;margin:0">AURA</p><h1 style="font-size:24px;margin:12px 0">${heading}</h1><p style="font-family:Arial,sans-serif;font-size:15px;color:#444">${line}</p><p style="font-size:34px;letter-spacing:10px;font-weight:bold;margin:24px 0">${code}</p><p style="font-family:Arial,sans-serif;font-size:13px;color:#777">The code expires in 10 minutes. If you didn't ask for it, ignore this email.</p></div>`;
+  const b = BRANDS[brand];
+  const line = kind === "signup" ? `Use this code to finish creating your ${b.name} account.` : `Use this code to reset your ${b.name} password.`;
+  const html = `<div style="font-family:${b.font};max-width:480px;margin:0 auto;padding:32px;background:#ffffff;color:#1c1c1e"><table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr><td style="padding:0 12px 0 0"><img src="${b.icon}" width="44" height="44" alt="${b.name}" style="display:block;border-radius:12px"></td><td style="font-family:Arial,sans-serif;letter-spacing:4px;font-size:13px;font-weight:bold;color:${b.color}">${b.name}</td></tr></table><h1 style="font-size:24px;margin:20px 0 12px">${heading}</h1><p style="font-family:Arial,sans-serif;font-size:15px;color:#444">${line}</p><p style="font-size:34px;letter-spacing:10px;font-weight:bold;margin:24px 0;color:${b.color}">${code}</p><p style="font-family:Arial,sans-serif;font-size:13px;color:#777">The code expires in 10 minutes. If you didn't ask for it, ignore this email.</p></div>`;
   const post = (k: string) => fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${k}` },
-    body: JSON.stringify({ from: "AURA <auth@auramax.space>", to: [email], subject: `${code} is your AURA code`, html, text: `${heading}\n\n${line}\n\nCode: ${code}\n\nExpires in 10 minutes.` }),
+    body: JSON.stringify({ from: `${b.name} <auth@auramax.space>`, to: [email], subject: `${code} is your ${b.name} code`, html, text: `${heading}\n\n${line}\n\nCode: ${code}\n\nExpires in 10 minutes.` }),
   });
   let res = await post(key);
   if (res.status === 401 || res.status === 403) {
@@ -97,11 +106,13 @@ export const Route = createFileRoute("/api/auth-otp")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        let body: { action?: string; email?: string; code?: string; ticket?: string; password?: string };
+        let body: { action?: string; email?: string; code?: string; ticket?: string; password?: string; app?: string };
         try { body = await request.json(); } catch { return json({ error: "Invalid request" }, 400); }
         if (!body || typeof body !== "object") return json({ error: "Invalid request" }, 400);
         const email = (body.email ?? "").trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid email ID." }, 400);
+
+        const brand: Brand = body.app === "max" ? "max" : "aura";
 
         if (body.action === "signup-send") {
           if (await findUserId(email)) return json({ error: "Account already exists. Please sign in." }, 409);
@@ -109,7 +120,7 @@ export const Route = createFileRoute("/api/auth-otp")({
           const ticket = await startChallenge("signup", email, code);
           if (!ticket) return unavailable();
           if (ticket === "limited") return json({ error: TOO_MANY }, 429);
-          if (!(await sendCode(email, code, "signup"))) return json({ error: "Could not send the code email. Try again." }, 502);
+          if (!(await sendCode(email, code, "signup", brand))) return json({ error: "Could not send the code email. Try again." }, 502);
           return json({ ticket });
         }
 
@@ -133,7 +144,7 @@ export const Route = createFileRoute("/api/auth-otp")({
           if (!ticket) return unavailable();
           if (ticket === "limited") return json({ error: TOO_MANY }, 429);
           if (await findUserId(email)) {
-            if (!(await sendCode(email, code, "reset"))) return json({ error: "Could not send the code email. Try again." }, 502);
+            if (!(await sendCode(email, code, "reset", brand))) return json({ error: "Could not send the code email. Try again." }, 502);
           }
           return json({ ticket });
         }
