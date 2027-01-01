@@ -699,6 +699,7 @@ function MaxPage() {
     supabase.auth
       .getSession()
       .then(({ data }) => {
+        authed.current = !!data.session;
         setSignedIn(!!data.session);
         setEmail(data.session?.user.email ?? "");
         if (data.session) {
@@ -716,6 +717,28 @@ function MaxPage() {
       });
     const t = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(t);
+  }, [load, loadWorkspace]);
+
+  // Signing in or out on the welcome screen must open or close MAX at once, without a reload.
+  const authed = useRef<boolean | null>(null);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION" || !!session === authed.current) return;
+      authed.current = !!session;
+      setSignedIn(!!session);
+      setEmail(session?.user.email ?? "");
+      if (session) {
+        // Deferred: the auth client must finish its own work before more requests start from this callback.
+        setTimeout(() => {
+          void load();
+          void loadWorkspace(true);
+        }, 0);
+      } else {
+        setWorkspaceReady(true);
+        setLinksReady(true);
+      }
+    });
+    return () => data.subscription.unsubscribe();
   }, [load, loadWorkspace]);
 
   useEffect(() => {

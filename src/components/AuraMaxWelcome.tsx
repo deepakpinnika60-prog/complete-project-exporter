@@ -86,9 +86,13 @@ async function otpApi(body: Record<string, string>): Promise<{ ticket?: string; 
   // "app" tells the server to send the code e-mail as MAX, not AURA.
   const res = await fetch("/api/auth-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, app: "max" }) });
   const data = (await res.json().catch(() => ({}))) as { ticket?: string; resetTicket?: string; error?: string };
-  if (!res.ok) throw new Error(data.error || "That did not work. Try again.");
+  if (!res.ok) throw res.status === 409 ? new AccountExists() : new Error(data.error || "That did not work. Try again.");
   return data;
 }
+
+/** The email already has an account (AURA and MAX share one): the person must sign in, never get a second account. */
+class AccountExists extends Error {}
+const EXISTS_NOTE = "You already have an account with this email. The same account works for AURA and MAX, so just sign in. Joined with Google? Use Continue with Google, or Forgot password? to set a password.";
 
 const COPY: Record<Exclude<View, "start">, { title: string; sub: string; go: string; going: string }> = {
   signin: { title: "Welcome back", sub: "Sign in to pick up where MAX left off.", go: "Sign in", going: "Signing in…" },
@@ -192,7 +196,7 @@ export function AuraMaxWelcome() {
 
   const signIn = async () => {
     const { error: failed } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (failed) throw new Error(failed.message === "Invalid login credentials" ? "Wrong email or password." : failed.message);
+    if (failed) throw new Error(failed.message === "Invalid login credentials" ? "Wrong email or password. If you joined with Google, use Continue with Google, or tap Forgot password? to set one." : failed.message);
     setFlash("done");
   };
 
@@ -233,7 +237,11 @@ export function AuraMaxWelcome() {
         await signIn();
       }
     } catch (e) {
-      fail(e instanceof Error ? e.message : "That did not work. Try again.");
+      if (e instanceof AccountExists) {
+        // Keeps the typed email and moves to sign-in instead of leaving the person stuck on "create account".
+        go("signin", true);
+        setInfo(EXISTS_NOTE);
+      } else fail(e instanceof Error ? e.message : "That did not work. Try again.");
     }
     setBusy(null);
   };
@@ -248,7 +256,10 @@ export function AuraMaxWelcome() {
       setCode("");
       setInfo("A new code is on its way.");
     } catch (e) {
-      fail(e instanceof Error ? e.message : "Could not send a new code.");
+      if (e instanceof AccountExists) {
+        go("signin", true);
+        setInfo(EXISTS_NOTE);
+      } else fail(e instanceof Error ? e.message : "Could not send a new code.");
     }
     setBusy(null);
   };
