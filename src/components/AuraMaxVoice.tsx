@@ -310,7 +310,8 @@ export function AuraMaxVoice({
                 setMuted(!muted);
               }}
             >
-              {muted ? <MicOff size={20} /> : <Mic size={20} />}
+              <span className="mx-call-ico">{muted ? <MicOff size={20} /> : <Mic size={20} />}</span>
+              <span className="mx-call-label">{muted ? "Unmute" : "Mute"}</span>
             </button>
             <button
               type="button"
@@ -322,7 +323,8 @@ export function AuraMaxVoice({
                 setQuiet(!quiet);
               }}
             >
-              {quiet ? <VolumeX size={20} /> : <Volume2 size={20} />}
+              <span className="mx-call-ico">{quiet ? <VolumeX size={20} /> : <Volume2 size={20} />}</span>
+              <span className="mx-call-label">Audio</span>
             </button>
           </>
         ) : (
@@ -334,7 +336,10 @@ export function AuraMaxVoice({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" className="mx-call-btn" aria-label="Call view">
-              {view === "full" ? <Maximize2 size={19} /> : view === "voice" ? <AudioLines size={19} /> : <PanelRight size={19} />}
+              <span className="mx-call-ico">
+                {view === "full" ? <Maximize2 size={19} /> : view === "voice" ? <AudioLines size={19} /> : <PanelRight size={19} />}
+              </span>
+              <span className="mx-call-label">View</span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="max-workspace mx-pop">
@@ -353,7 +358,8 @@ export function AuraMaxVoice({
           aria-label="End call"
           onClick={() => finish(true)}
         >
-          <PhoneOff size={20} />
+          <span className="mx-call-ico"><PhoneOff size={20} /></span>
+          <span className="mx-call-label">End</span>
         </button>
       </div>
     </section>
